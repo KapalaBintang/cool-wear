@@ -13,8 +13,8 @@ export const metadata: Metadata = {
   description: 'Jersey, kit sepak bola, dan perlengkapan futsal untuk skuad muda Indonesia.',
   applicationName: 'JPSCO',
 }
-export const viewport: Viewport = { colorScheme: 'light', themeColor: '#F3EFE6' }
+export const viewport: Viewport = { colorScheme: 'light dark', themeColor: '#101512' }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="id"><body className={`${barlow.variable} ${barlowCondensed.variable} antialiased`}><CartProvider>{children}<CartDrawer /></CartProvider>{process.env.NODE_ENV === 'production' && <Analytics />}</body></html>
+  return <html lang="id" suppressHydrationWarning><body className={`${barlow.variable} ${barlowCondensed.variable} antialiased`}><script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.toggle('dark', document.cookie.split('; ').includes('jpsco-theme=dark'))" }} /><CartProvider>{children}<CartDrawer /></CartProvider>{process.env.NODE_ENV === 'production' && <Analytics />}</body></html>
 }

@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Menu, Search, ShoppingBag, X } from 'lucide-react'
+import { ThemeToggle } from '@/components/theme-toggle'
 import { formatRupiah, products, type Product } from '@/lib/mock-data'
 import { useCart } from '@/components/cart-context'
 
@@ -60,7 +61,7 @@ export function ProductCard({ product, index, onAdd, compact = false }: { produc
 export function Header({ sectionPrefix = '' }: { cartCount?: number; sectionPrefix?: string }) {
   const [searchOpen, setSearchOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
-  const { count: cartCount, setDrawerOpen } = useCart()
+  const { count: cartCount } = useCart()
   return <>
     <div className="bg-pitch px-4 py-2 text-center text-[10px] font-medium uppercase tracking-[.16em] text-chalk">Kirim ke seluruh Indonesia · Gratis ongkir min. Rp250.000</div>
     <header className="sticky top-0 z-20 border-b border-line bg-chalk">
@@ -68,7 +69,7 @@ export function Header({ sectionPrefix = '' }: { cartCount?: number; sectionPref
         <button className="mr-3 inline-flex size-10 items-center justify-center md:hidden" aria-label={menuOpen ? 'Tutup menu' : 'Buka menu'} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
         <a href={sectionPrefix ? '/' : '#atas'} className="display text-[36px] leading-none tracking-[-.055em]">JPSCO<span className="text-flare">.</span></a>
         <nav className="hidden items-center gap-7 md:flex"><a href="/produk" className="text-xs font-semibold uppercase tracking-[.12em] hover:text-pitch">Koleksi</a><a href="/#pilihan" className="text-xs font-semibold uppercase tracking-[.12em] hover:text-pitch">Pilihan pekan ini</a><a href="/#tentang" className="text-xs font-semibold uppercase tracking-[.12em] hover:text-pitch">Tentang kami</a></nav>
-        <div className="flex items-center gap-1 sm:gap-3"><a href="https://wa.me/6281234567890" className="hidden text-[10px] font-semibold uppercase tracking-[.12em] sm:block">WhatsApp ↗</a><button aria-label="Cari produk" onClick={() => setSearchOpen(!searchOpen)} className="inline-flex size-10 items-center justify-center"><Search size={19} strokeWidth={1.5} /></button><Link href="/keranjang" aria-label={`Buka halaman keranjang, ${cartCount} barang`} className="relative inline-flex size-10 items-center justify-center"><ShoppingBag size={19} strokeWidth={1.5} />{cartCount > 0 && <span className="absolute right-0 top-0 flex size-[17px] items-center justify-center bg-flare text-[10px] font-semibold text-surface">{cartCount}</span>}</Link></div>
+        <div className="flex items-center gap-1 sm:gap-3"><a href="https://wa.me/6281234567890" className="hidden text-[10px] font-semibold uppercase tracking-[.12em] sm:block">WhatsApp ↗</a><ThemeToggle /><button aria-label="Cari produk" onClick={() => setSearchOpen(!searchOpen)} className="inline-flex size-10 items-center justify-center"><Search size={19} strokeWidth={1.5} /></button><Link href="/keranjang" aria-label={`Buka halaman keranjang, ${cartCount} barang`} className="relative inline-flex size-10 items-center justify-center"><ShoppingBag size={19} strokeWidth={1.5} />{cartCount > 0 && <span className="absolute right-0 top-0 flex size-[17px] items-center justify-center bg-flare text-[10px] font-semibold text-surface">{cartCount}</span>}</Link></div>
       </div>
       {menuOpen && <nav className="grid border-t border-line bg-chalk px-5 py-4 md:hidden"><a className="border-b border-line py-3 text-sm font-semibold uppercase" href="/produk" onClick={() => setMenuOpen(false)}>Koleksi</a><a className="border-b border-line py-3 text-sm font-semibold uppercase" href="/#pilihan" onClick={() => setMenuOpen(false)}>Pilihan pekan ini</a><a className="py-3 text-sm font-semibold uppercase" href="/#tentang" onClick={() => setMenuOpen(false)}>Tentang kami</a></nav>}
       {searchOpen && <div className="border-t border-line px-4 py-3"><label className="mx-auto flex max-w-3xl items-center gap-3"><Search size={17} /><span className="sr-only">Cari produk</span><input autoFocus placeholder="Cari jersey, ukuran, atau skuad..." className="w-full bg-transparent text-sm outline-none placeholder:text-ink/45" /></label></div>}
@@ -95,7 +96,7 @@ export function Storefront() {
           <div className="relative z-10 max-w-[650px]"><p className="hero-reveal mb-4 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.2em]"><span className="h-px w-8 bg-flare" />Dibuat untuk yang terus bergerak</p><h1 className="hero-reveal display max-w-[600px] text-[clamp(4rem,12vw,9rem)] leading-[.78]">Mainnya<br />serius.<br /><span className="text-chalk/60">Gayanya</span><br /><span className="text-flare">bebas.</span></h1><p className="hero-reveal mt-6 max-w-sm text-sm leading-6 text-chalk/75 sm:text-base">Jersey dan perlengkapan bola anak yang siap nemenin setiap menit di lapangan.</p><a href="#koleksi" className="hero-reveal mt-7 inline-flex min-h-12 items-center gap-4 bg-flare px-5 text-xs font-semibold uppercase tracking-[.14em] text-surface transition-colors hover:bg-surface hover:text-ink">Lihat koleksi <ArrowRight size={16} /></a></div>
           <div className="relative z-10 mt-10 flex items-center justify-between border-t border-chalk/25 pt-3 text-[10px] uppercase tracking-[.16em] text-chalk/60"><span>Jersey · Futsal · Kit junior</span><span>01 — 12</span></div>
         </div>
-        <div className="relative min-h-[390px] overflow-hidden border-t border-ink bg-[#D9D3C4] md:min-h-0 md:border-l md:border-t-0">
+        <div className="relative min-h-[390px] overflow-hidden border-t border-ink bg-line md:min-h-0 md:border-l md:border-t-0">
           <img src={products[0].images[0]} alt="Jersey Home Garuda Muda Kids" className="absolute inset-0 h-full w-full object-cover" />
           <div className="absolute inset-x-0 bottom-0 flex items-end justify-between bg-ink p-5 text-surface sm:p-8"><div><p className="mb-2 text-[10px] uppercase tracking-[.18em]">Sorotan pekan ini · No. 01</p><p className="display text-3xl sm:text-4xl">Generasi lapangan</p></div><a href="#pilihan" aria-label="Lihat produk pilihan" className="inline-flex size-11 items-center justify-center border border-surface/70"><ArrowDownRight /></a></div>
         </div>

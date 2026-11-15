@@ -47,6 +47,16 @@
   --radius: 2px;
 }
 
+:root.dark {
+  color-scheme: dark;
+  --chalk: #101512;
+  --ink: #F3EFE6;
+  --pitch: #8BC69B;
+  --flare: #F06A50;
+  --line: #344039;
+  --surface: #1A211D;
+}
+
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body { margin: 0; background: var(--chalk); color: var(--ink); font-family: var(--font-barlow), sans-serif; }
