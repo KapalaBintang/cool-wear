@@ -1,6 +1,6 @@
 export type ShippingQuote = { courier: string; service: string; cost: number; eta: string }
 export type PaymentResult = { paymentId: string; status: "pending"; amount: number; checkoutUrl: string }
-export type Order = { orderId: string; status: "processing" | "shipped" | "completed"; total: number }
+export type Order = { orderId: string; status: "pending" | "paid" | "processing" | "shipped" | "completed"; total: number; trackingNumber?: string }
 
 const delay = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms))
 
