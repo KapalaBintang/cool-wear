@@ -18,7 +18,7 @@ export type Product = {
 const kidsSizes = ["4-5 th", "6-7 th", "8-9 th", "10-11 th", "12-13 th"]
 const adultSizes = ["S", "M", "L", "XL", "XXL"]
 const image = (name: string) => `https://placehold.co/600x750/F3EFE6/121212?text=${encodeURIComponent(name)}`
-const variants = (sizes: string[], color: string): ProductVariant[] => sizes.map((size, index) => ({ size, color, stock: [8, 12, 6, 9, 4][index] }))
+const variants = (sizes: string[], color: string): ProductVariant[] => sizes.map((size, index) => ({ size, color, stock: [8, 3, 0, 9, 4][index] }))
 
 export const products: Product[] = [
   { id: "p01", slug: "jersey-home-garuda-muda-kids", name: "Jersey Home Garuda Muda Kids", category: "Jersey", price: 129000, comparePrice: 159000, images: [image("GARUDA MUDA")], variants: variants(kidsSizes, "Merah"), description: "Jersey kandang untuk dukung skuad muda di setiap pertandingan.", material: "Dry-fit ringan", isNew: true, isBestSeller: true },

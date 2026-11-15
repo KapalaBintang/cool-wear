@@ -1,6 +1,8 @@
 import { Analytics } from '@vercel/analytics/next'
 import { Barlow, Barlow_Condensed } from 'next/font/google'
 import type { Metadata, Viewport } from 'next'
+import { CartProvider } from '@/components/cart-context'
+import { CartDrawer } from '@/components/cart-surfaces'
 import './globals.css'
 
 const barlow = Barlow({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-barlow' })
@@ -14,5 +16,5 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { colorScheme: 'light', themeColor: '#F3EFE6' }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="id"><body className={`${barlow.variable} ${barlowCondensed.variable} antialiased`}>{children}{process.env.NODE_ENV === 'production' && <Analytics />}</body></html>
+  return <html lang="id"><body className={`${barlow.variable} ${barlowCondensed.variable} antialiased`}><CartProvider>{children}<CartDrawer /></CartProvider>{process.env.NODE_ENV === 'production' && <Analytics />}</body></html>
 }

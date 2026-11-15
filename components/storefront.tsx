@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Menu, Search, ShoppingBag, X } from 'lucide-react'
 import { formatRupiah, products, type Product } from '@/lib/mock-data'
+import { useCart } from '@/components/cart-context'
 
 export function Button({ children, className = '', onClick, type = 'button' }: { children: React.ReactNode; className?: string; onClick?: () => void; type?: 'button' | 'submit' }) {
   return <button type={type} onClick={onClick} className={`inline-flex min-h-11 items-center justify-center gap-2 border border-ink bg-ink px-5 py-3 text-xs font-semibold uppercase tracking-[.12em] text-chalk transition-colors duration-150 hover:bg-pitch ${className}`}>{children}</button>
@@ -29,13 +30,13 @@ export function SectionHeading({ eyebrow, title, action }: { eyebrow: string; ti
   return <div className="mb-6 flex items-end justify-between border-b border-ink pb-3"><div><p className="mb-1 text-[10px] font-semibold uppercase tracking-[.18em] text-pitch">{eyebrow}</p><h2 className="display text-4xl leading-[.9] sm:text-5xl">{title}</h2></div>{action && <a href="/produk" className="hidden items-center gap-2 text-xs font-semibold uppercase tracking-wider sm:flex">{action}<ArrowUpRight size={15} strokeWidth={1.5} /></a>}</div>
 }
 
-export function ProductCard({ product, index, onAdd, compact = false }: { product: Product; index: number; onAdd?: () => void; compact?: boolean }) {
+export function ProductCard({ product, index, onAdd, compact = false }: { product: Product; index: number; onAdd?: (size: string) => void; compact?: boolean }) {
   const [selectedSize, setSelectedSize] = useState(product.variants[0]?.size ?? '')
   const isSoldOut = product.variants.length === 0 || product.variants.every(variant => variant.stock <= 0)
   const productNumber = index + 1
   const hasAlternateImage = Boolean(product.images[1])
   return <article className="min-w-0">
-    <a href={`#${product.slug}`} className="relative block overflow-hidden border border-line bg-surface">
+    <a href={`/produk/${product.slug}`} className="relative block overflow-hidden border border-line bg-surface">
       <div className="group relative aspect-[4/5] overflow-hidden bg-line">
         <img src={product.images[0]} alt={`Pratinjau ${product.name}`} className={`absolute inset-0 h-full w-full object-cover ${hasAlternateImage ? 'transition-opacity duration-150 group-hover:opacity-0' : ''}`} />
         {hasAlternateImage && <img src={product.images[1]} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-150 group-hover:opacity-100" />}
@@ -49,15 +50,16 @@ export function ProductCard({ product, index, onAdd, compact = false }: { produc
       <Price price={product.price} comparePrice={product.comparePrice} />
       {!compact && <>
         <SizeSelector sizes={product.variants.map(item => item.size)} value={selectedSize} onChange={setSelectedSize} />
-        <div className="mt-1 flex items-center justify-between gap-2"><span className="text-[10px] uppercase tracking-wider text-ink/60">Pilih ukuran</span><button onClick={onAdd} disabled={isSoldOut} aria-label={`Tambah ${product.name}, ukuran ${selectedSize}, ke keranjang`} className="inline-flex min-h-9 items-center gap-1 border border-pitch px-2.5 text-[10px] font-semibold uppercase tracking-wider text-pitch transition-colors hover:bg-pitch hover:text-chalk disabled:cursor-not-allowed disabled:opacity-40">Tambah <ArrowDownRight size={13} /></button></div>
+        <div className="mt-1 flex items-center justify-between gap-2"><span className="text-[10px] uppercase tracking-wider text-ink/60">Pilih ukuran</span><button onClick={() => onAdd?.(selectedSize)} disabled={isSoldOut} aria-label={`Tambah ${product.name}, ukuran ${selectedSize}, ke keranjang`} className="inline-flex min-h-9 items-center gap-1 border border-pitch px-2.5 text-[10px] font-semibold uppercase tracking-wider text-pitch transition-colors hover:bg-pitch hover:text-chalk disabled:cursor-not-allowed disabled:opacity-40">Tambah <ArrowDownRight size={13} /></button></div>
       </>}
     </div>
   </article>
 }
 
-export function Header({ cartCount = 0, sectionPrefix = '' }: { cartCount?: number; sectionPrefix?: string }) {
+export function Header({ sectionPrefix = '' }: { cartCount?: number; sectionPrefix?: string }) {
   const [searchOpen, setSearchOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const { count: cartCount, setDrawerOpen } = useCart()
   return <>
     <div className="bg-pitch px-4 py-2 text-center text-[10px] font-medium uppercase tracking-[.16em] text-chalk">Kirim ke seluruh Indonesia · Gratis ongkir min. Rp250.000</div>
     <header className="sticky top-0 z-20 border-b border-line bg-chalk">
@@ -65,7 +67,7 @@ export function Header({ cartCount = 0, sectionPrefix = '' }: { cartCount?: numb
         <button className="mr-3 inline-flex size-10 items-center justify-center md:hidden" aria-label={menuOpen ? 'Tutup menu' : 'Buka menu'} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
         <a href={sectionPrefix ? '/' : '#atas'} className="display text-[36px] leading-none tracking-[-.055em]">JPSCO<span className="text-flare">.</span></a>
         <nav className="hidden items-center gap-7 md:flex"><a href={`${sectionPrefix}#koleksi`} className="text-xs font-semibold uppercase tracking-[.12em] hover:text-pitch">Koleksi</a><a href={`${sectionPrefix}#pilihan`} className="text-xs font-semibold uppercase tracking-[.12em] hover:text-pitch">Pilihan pekan ini</a><a href={`${sectionPrefix}#tentang`} className="text-xs font-semibold uppercase tracking-[.12em] hover:text-pitch">Tentang kami</a></nav>
-        <div className="flex items-center gap-1 sm:gap-3"><a href="https://wa.me/6281234567890" className="hidden text-[10px] font-semibold uppercase tracking-[.12em] sm:block">WhatsApp ↗</a><button aria-label="Cari produk" onClick={() => setSearchOpen(!searchOpen)} className="inline-flex size-10 items-center justify-center"><Search size={19} strokeWidth={1.5} /></button><a href="#keranjang" aria-label={`Keranjang, ${cartCount} barang`} className="relative inline-flex size-10 items-center justify-center"><ShoppingBag size={19} strokeWidth={1.5} />{cartCount > 0 && <span className="absolute right-0 top-0 flex size-[17px] items-center justify-center bg-flare text-[10px] font-semibold text-surface">{cartCount}</span>}</a></div>
+        <div className="flex items-center gap-1 sm:gap-3"><a href="https://wa.me/6281234567890" className="hidden text-[10px] font-semibold uppercase tracking-[.12em] sm:block">WhatsApp ↗</a><button aria-label="Cari produk" onClick={() => setSearchOpen(!searchOpen)} className="inline-flex size-10 items-center justify-center"><Search size={19} strokeWidth={1.5} /></button><button type="button" onClick={() => setDrawerOpen(true)} aria-label={`Buka keranjang, ${cartCount} barang`} className="relative inline-flex size-10 items-center justify-center"><ShoppingBag size={19} strokeWidth={1.5} />{cartCount > 0 && <span className="absolute right-0 top-0 flex size-[17px] items-center justify-center bg-flare text-[10px] font-semibold text-surface">{cartCount}</span>}</button></div>
       </div>
       {menuOpen && <nav className="grid border-t border-line bg-chalk px-5 py-4 md:hidden"><a className="border-b border-line py-3 text-sm font-semibold uppercase" href={`${sectionPrefix}#koleksi`} onClick={() => setMenuOpen(false)}>Koleksi</a><a className="border-b border-line py-3 text-sm font-semibold uppercase" href={`${sectionPrefix}#pilihan`} onClick={() => setMenuOpen(false)}>Pilihan pekan ini</a><a className="py-3 text-sm font-semibold uppercase" href={`${sectionPrefix}#tentang`} onClick={() => setMenuOpen(false)}>Tentang kami</a></nav>}
       {searchOpen && <div className="border-t border-line px-4 py-3"><label className="mx-auto flex max-w-3xl items-center gap-3"><Search size={17} /><span className="sr-only">Cari produk</span><input autoFocus placeholder="Cari jersey, ukuran, atau skuad..." className="w-full bg-transparent text-sm outline-none placeholder:text-ink/45" /></label></div>}
@@ -78,12 +80,12 @@ export function Footer({ sectionPrefix = '' }: { sectionPrefix?: string }) {
 }
 
 export function Storefront() {
-  const [cartCount, setCartCount] = useState(0)
+  const { addItem } = useCart()
   const [filter, setFilter] = useState('Semua')
   const [query, setQuery] = useState('')
   const categories = ['Semua', 'Seragam Anak', 'Jersey', 'Baju Sepak Bola', 'Futsal']
   const shownProducts = useMemo(() => products.filter(product => (filter === 'Semua' || product.category === filter) && product.name.toLowerCase().includes(query.toLowerCase())), [filter, query])
-  return <div id="atas" className="min-h-screen"><Header cartCount={cartCount} />
+  return <div id="atas" className="min-h-screen"><Header />
     <main>
       <section className="mx-auto grid max-w-[1440px] grid-cols-1 border-b border-ink md:grid-cols-[1.05fr_.95fr]">
         <div className="relative flex min-h-[460px] flex-col justify-between overflow-hidden bg-pitch px-5 py-8 text-chalk sm:min-h-[540px] sm:px-10 sm:py-10 lg:min-h-[620px] lg:px-14">
@@ -101,7 +103,7 @@ export function Storefront() {
       <section id="koleksi" className="mx-auto max-w-[1440px] px-4 py-12 sm:px-8 sm:py-16 lg:py-20">
         <SectionHeading eyebrow="Perlengkapan pilihan · 2025" title="Turun ke lapangan" action="Lihat semua" />
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex gap-2 overflow-x-auto pb-1">{categories.map(category => <button key={category} onClick={() => setFilter(category)} className={`shrink-0 border px-3 py-2 text-[10px] font-semibold uppercase tracking-[.1em] transition-colors ${filter === category ? 'border-ink bg-ink text-chalk' : 'border-line hover:border-ink'}`}>{category}</button>)}</div><label className="flex min-h-10 items-center gap-2 border-b border-line px-1"><Search size={15} strokeWidth={1.5} /><span className="sr-only">Cari produk</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Cari produk" className="w-36 bg-transparent text-xs outline-none placeholder:text-ink/50" /></label></div>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4 lg:gap-y-10">{shownProducts.slice(0, 8).map((product, index) => <ProductCard key={product.id} product={product} index={index} onAdd={() => setCartCount(count => count + 1)} />)}</div>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4 lg:gap-y-10">{shownProducts.slice(0, 8).map((product, index) => <ProductCard key={product.id} product={product} index={index} onAdd={selectedSize => { const variant = product.variants.find(item => item.size === selectedSize); if (variant) addItem(product, variant.size, variant.color) }} />)}</div>
         <div className="mt-9 flex justify-center"><a href="/produk" className="inline-flex min-h-11 items-center gap-3 border border-ink px-5 text-xs font-semibold uppercase tracking-[.14em] transition-colors hover:bg-ink hover:text-chalk">Lihat semua produk <ArrowRight size={15} /></a></div>
       </section>
       <section id="pilihan" className="border-y border-ink bg-surface"><div className="mx-auto grid max-w-[1440px] md:grid-cols-[.9fr_1.1fr]"><div className="flex flex-col justify-between border-b border-ink p-5 sm:p-10 md:border-b-0 md:border-r lg:p-14"><div><p className="mb-4 text-[10px] font-semibold uppercase tracking-[.18em] text-pitch">Cerita dari pinggir lapangan · 001</p><h2 className="display max-w-xl text-6xl leading-[.83] sm:text-8xl">Bukan<br />cuma<br /><span className="text-pitch">seragam.</span></h2><p className="mt-6 max-w-md text-sm leading-6 text-ink/70">Setiap sesi latihan, tendangan pertama, sampai selebrasi kecil setelah gol. JPSCO hadir buat semua cerita yang mulai dari lapangan dekat rumah.</p></div><a href="#koleksi" className="mt-9 inline-flex items-center gap-3 border-b border-ink pb-2 text-xs font-semibold uppercase tracking-[.14em]">Kenali perlengkapannya <ArrowUpRight size={15} /></a></div><div className="grid grid-cols-2"><div className="flex aspect-square flex-col justify-between border-b border-r border-line p-4 sm:p-7"><span className="text-[10px] uppercase tracking-[.18em]">01 / Bahan</span><span className="display text-4xl leading-[.9] sm:text-6xl">Ringan<br />dipakai.</span><p className="max-w-[190px] text-xs leading-5 text-ink/60">Bahan pilihan untuk gerak yang lebih leluasa.</p></div><div className="flex aspect-square flex-col justify-between border-b border-line p-4 sm:p-7"><span className="text-[10px] uppercase tracking-[.18em]">02 / Ukuran</span><span className="display text-4xl leading-[.9] sm:text-6xl">Pas buat<br />skuad.</span><p className="max-w-[190px] text-xs leading-5 text-ink/60">Ukuran anak sampai dewasa, tinggal pilih.</p></div><div className="flex aspect-square flex-col justify-between border-r border-line p-4 sm:p-7"><span className="text-[10px] uppercase tracking-[.18em]">03 / Kirim</span><span className="display text-4xl leading-[.9] sm:text-6xl">Main di<br />mana saja.</span><p className="max-w-[190px] text-xs leading-5 text-ink/60">Kami kirim perlengkapanmu ke seluruh Indonesia.</p></div><div className="flex aspect-square flex-col justify-between bg-pitch p-4 text-chalk sm:p-7"><span className="text-[10px] uppercase tracking-[.18em] text-chalk/60">04 / JPSCO</span><span className="display text-5xl leading-[.85] sm:text-7xl">Siap<br />kick-off.</span><span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider">Cek koleksi <ArrowUpRight size={14} /></span></div></div></div></section>
