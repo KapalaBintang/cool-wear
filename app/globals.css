@@ -1,0 +1,60 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+@theme inline {
+  --color-chalk: var(--chalk);
+  --color-ink: var(--ink);
+  --color-pitch: var(--pitch);
+  --color-flare: var(--flare);
+  --color-line: var(--line);
+  --color-surface: var(--surface);
+  --color-background: var(--chalk);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--ink);
+  --color-primary: var(--pitch);
+  --color-primary-foreground: var(--chalk);
+  --color-accent: var(--flare);
+  --color-accent-foreground: var(--surface);
+  --color-border: var(--line);
+  --color-muted: var(--line);
+  --color-muted-foreground: color-mix(in srgb, var(--ink) 58%, transparent);
+  --font-sans: var(--font-barlow);
+  --font-display: var(--font-barlow-condensed);
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 2px;
+}
+
+:root {
+  color-scheme: light;
+  --chalk: #F3EFE6;
+  --ink: #121212;
+  --pitch: #0E4D32;
+  --flare: #E4472A;
+  --line: #D9D3C4;
+  --surface: #FBF9F4;
+  --background: var(--chalk);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --primary: var(--pitch);
+  --primary-foreground: var(--chalk);
+  --accent: var(--flare);
+  --accent-foreground: var(--surface);
+  --border: var(--line);
+  --radius: 2px;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--chalk); color: var(--ink); font-family: var(--font-barlow), sans-serif; }
+button, input { font: inherit; }
+.display { font-family: var(--font-barlow-condensed), sans-serif; font-weight: 800; letter-spacing: -0.035em; text-transform: uppercase; }
+.price-number { font-family: var(--font-barlow-condensed), sans-serif; font-variant-numeric: tabular-nums; }
+.hero-reveal { animation: reveal 180ms ease-out both; }
+.hero-reveal:nth-child(2) { animation-delay: 70ms; }
+.hero-reveal:nth-child(3) { animation-delay: 130ms; }
+@keyframes reveal { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+::selection { background: var(--pitch); color: var(--chalk); }
