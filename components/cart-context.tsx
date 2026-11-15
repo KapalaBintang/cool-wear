@@ -54,7 +54,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       if (!existing) return [...current, { key, product, size, color, quantity: Math.min(quantity, variant.stock) }]
       return current.map(item => item.key === key ? { ...item, quantity: Math.min(item.quantity + quantity, variant.stock) } : item)
     })
-    setDrawerOpen(true)
   }, [])
 
   const updateQuantity = useCallback((key: string, quantity: number) => setItems(current => current.map(item => {
