@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import useSWR from 'swr'
@@ -10,20 +10,13 @@ import { useForm } from 'react-hook-form'
 import { ArrowLeft, Check, ChevronDown, LoaderCircle, LockKeyhole, MapPin, PackageCheck, ShieldCheck } from 'lucide-react'
 import { useCart } from '@/components/cart-context'
 import { formatRupiah } from '@/lib/mock-data'
-import { createPayment, getShippingCost, type ShippingQuote } from '@/lib/services'
-
-const locations = {
-  'DKI Jakarta': { 'Jakarta Selatan': ['Kebayoran Baru', 'Tebet', 'Cilandak'], 'Jakarta Pusat': ['Menteng', 'Tanah Abang', 'Gambir'] },
-  'Jawa Barat': { Bandung: ['Coblong', 'Sukajadi', 'Lengkong'], 'Kota Bekasi': ['Bekasi Selatan', 'Rawalumbu', 'Jatiasih'] },
-  'Jawa Timur': { Surabaya: ['Genteng', 'Wonokromo', 'Gubeng'], Malang: ['Klojen', 'Lowokwaru', 'Blimbing'] },
-  'DI Yogyakarta': { Yogyakarta: ['Gondokusuman', 'Jetis', 'Umbulharjo'], Sleman: ['Depok', 'Gamping', 'Mlati'] },
-} as const
+import { createPayment, getShippingCost, searchDestination, type DestinationResult, type ShippingQuote } from '@/lib/services'
 const schema = z.object({
   name: z.string().trim().min(2, 'Nama minimal 2 karakter.'),
   phone: z.string().trim().regex(/^(?:\+62|62|0)8[1-9][0-9]{7,11}$/, 'Masukkan nomor HP Indonesia yang valid, contoh 081234567890.'),
   email: z.union([z.literal(''), z.email('Format email belum benar.')]),
-  province: z.string().min(1, 'Pilih provinsi.'), city: z.string().min(1, 'Pilih kota/kabupaten.'), district: z.string().min(1, 'Pilih kecamatan.'), courier: z.string().optional(),
-  address: z.string().trim().min(10, 'Alamat lengkap minimal 10 karakter.'), postal: z.string().regex(/^\d{5}$/, 'Kode pos harus terdiri dari 5 angka.'), note: z.string().optional(),
+  destinationId: z.string().min(1, 'Pilih kota atau kecamatan dari hasil pencarian.'), destinationLabel: z.string().min(1, 'Pilih alamat tujuan dari hasil pencarian.'), courier: z.string().optional(),
+  address: z.string().trim().min(10, 'Alamat lengkap minimal 10 karakter.'), rtRw: z.string().trim().min(3, 'Masukkan RT/RW.'), postal: z.string().regex(/^\d{5}$/, 'Kode pos harus terdiri dari 5 angka.'), note: z.string().optional(),
 })
 type FormValues = z.infer<typeof schema>
 const steps = ['Data penerima', 'Alamat', 'Pengiriman', 'Pembayaran', 'Ringkasan']
@@ -40,21 +33,43 @@ const control = 'min-h-11 w-full border border-line bg-surface px-3 text-sm outl
 export function CheckoutFlow() {
   const router = useRouter()
   const { items, clearCart } = useCart()
-  const { register, handleSubmit, watch, setValue, formState: { errors, isSubmitting } } = useForm<FormValues>({ resolver: zodResolver(schema), mode: 'onBlur', defaultValues: { name: '', phone: '', email: '', province: '', city: '', district: '', address: '', postal: '', note: '' } })
+  const { register, handleSubmit, watch, setValue, formState: { errors, isSubmitting } } = useForm<FormValues>({ resolver: zodResolver(schema), mode: 'onBlur', defaultValues: { name: '', phone: '', email: '', destinationId: '', destinationLabel: '', address: '', rtRw: '', postal: '', note: '' } })
   const [paymentMethod, setPaymentMethod] = useState<typeof methods[number] | ''>('')
   const [quoteError, setQuoteError] = useState(false)
   const [summaryOpen, setSummaryOpen] = useState(false)
   const [submitError, setSubmitError] = useState('')
-  const province = watch('province') as keyof typeof locations | ''
-  const city = watch('city')
+  const [destinationQuery, setDestinationQuery] = useState('')
+  const [debouncedDestinationQuery, setDebouncedDestinationQuery] = useState('')
+  const [destinationOpen, setDestinationOpen] = useState(false)
+  const [activeDestinationIndex, setActiveDestinationIndex] = useState(-1)
+  const destinationId = watch('destinationId')
+  const destinationLabel = watch('destinationLabel')
   const address = watch('address')
+  const rtRw = watch('rtRw')
   const postal = watch('postal')
   const subtotal = useMemo(() => items.reduce((sum, item) => sum + item.product.price * item.quantity, 0), [items])
-  const addressReady = Boolean(province && city && watch('district') && address?.trim().length >= 10 && /^\d{5}$/.test(postal ?? ''))
-  const { data: quotes, error: shippingError, isLoading, mutate } = useSWR<ShippingQuote[]>(addressReady ? ['shipping-cost', city, postal, quoteError] : null, ([, destination]) => getShippingCost(String(destination)))
+  const addressReady = Boolean(destinationId && destinationLabel && address?.trim().length >= 10 && rtRw?.trim().length >= 3 && /^\d{5}$/.test(postal ?? ''))
+  useEffect(() => {
+    const query = destinationQuery.trim()
+    if (query.length < 3) { setDebouncedDestinationQuery(''); return }
+    const timer = window.setTimeout(() => setDebouncedDestinationQuery(query), 300)
+    return () => window.clearTimeout(timer)
+  }, [destinationQuery])
+  const { data: destinationResults, isLoading: destinationSearchLoading } = useSWR<DestinationResult[]>(debouncedDestinationQuery.length >= 3 ? ['destination-search', debouncedDestinationQuery] : null, ([, query]) => searchDestination(String(query)))
+  const destinationQueryReady = destinationQuery.trim() === debouncedDestinationQuery && debouncedDestinationQuery.length >= 3
+  const isSearchingDestinations = destinationQuery.trim().length >= 3 && (!destinationQueryReady || destinationSearchLoading)
+  const visibleDestinations = destinationQueryReady ? destinationResults ?? [] : []
+  const { data: quotes, error: shippingError, isLoading, mutate } = useSWR<ShippingQuote[]>(addressReady ? ['shipping-cost', destinationLabel, postal, quoteError] : null, ([, destination]) => getShippingCost(String(destination)))
   const selectedQuote = quotes?.find(quote => quote.courier === watch('courier'))
   const total = subtotal + (selectedQuote?.cost ?? 0)
-  const locationOptions: Record<string, readonly string[]> | undefined = province ? locations[province] : undefined
+  const selectDestination = (destination: DestinationResult) => {
+    setValue('destinationId', destination.id, { shouldDirty: true, shouldValidate: true })
+    setValue('destinationLabel', destination.label, { shouldDirty: true, shouldValidate: true })
+    setValue('courier', '', { shouldDirty: true })
+    setDestinationQuery('')
+    setActiveDestinationIndex(-1)
+    setDestinationOpen(false)
+  }
   const onSubmit = async (values: FormValues) => {
     if (!items.length) { setSubmitError('Keranjangmu masih kosong.'); return }
     if (!selectedQuote) { setSubmitError('Pilih layanan pengiriman terlebih dahulu.'); return }
@@ -78,8 +93,20 @@ export function CheckoutFlow() {
       {!items.length ? <div className="border border-line bg-surface p-8 text-center"><PackageCheck className="mx-auto text-pitch" /><h2 className="display mt-3 text-3xl">Keranjangmu kosong</h2><Link href="/produk" className="mt-4 inline-block underline underline-offset-4">Lihat katalog</Link></div> : <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-8">
           <section><StepHeading number={1} title="Data penerima"/><div className="grid gap-4 sm:grid-cols-2"><Field label="Nama lengkap" error={showAddressError('name')}><input autoComplete="name" className={control} placeholder="Nama penerima" {...register('name')} aria-invalid={!!errors.name}/></Field><Field label="Nomor HP" error={showAddressError('phone')}><input autoComplete="tel" inputMode="tel" className={control} placeholder="0812 3456 7890" {...register('phone')} aria-invalid={!!errors.phone}/></Field><div className="sm:col-span-2"><Field label="Email (opsional)" error={showAddressError('email')}><input autoComplete="email" type="email" className={control} placeholder="nama@email.com" {...register('email')} aria-invalid={!!errors.email}/></Field></div></div></section>
-          <section><StepHeading number={2} title="Alamat pengiriman"/><div className="grid gap-4 sm:grid-cols-3"><Field label="Provinsi" error={showAddressError('province')}><select className={control} {...register('province')} onChange={event => { setValue('province', event.target.value, { shouldValidate: true, shouldDirty: true }); setValue('city', ''); setValue('district', '') }}><option value="">Pilih provinsi</option>{Object.keys(locations).map(item => <option key={item}>{item}</option>)}</select></Field><Field label="Kota / kabupaten" error={showAddressError('city')}><select className={control} disabled={!province} {...register('city')} onChange={event => { setValue('city', event.target.value, { shouldValidate: true, shouldDirty: true }); setValue('district', '') }}><option value="">Pilih kota</option>{Object.keys(locationOptions ?? {}).map(item => <option key={item}>{item}</option>)}</select></Field><Field label="Kecamatan" error={showAddressError('district')}><select className={control} disabled={!city} {...register('district')}><option value="">Pilih kecamatan</option>{locationOptions?.[city as keyof typeof locationOptions]?.map(item => <option key={item}>{item}</option>)}</select></Field><div className="sm:col-span-2"><Field label="Alamat lengkap" error={showAddressError('address')}><textarea rows={2} autoComplete="street-address" className={`${control} py-3`} placeholder="Nama jalan, nomor rumah, patokan" {...register('address')} aria-invalid={!!errors.address}/></Field></div><Field label="Kode pos" error={showAddressError('postal')}><input inputMode="numeric" autoComplete="postal-code" className={control} placeholder="12345" {...register('postal')} aria-invalid={!!errors.postal}/></Field><div className="sm:col-span-3"><Field label="Catatan untuk kurir (opsional)"><input className={control} placeholder="Warna pagar, jam penerimaan, dll." {...register('note')}/></Field></div></div></section>
-          <section><StepHeading number={3} title="Pengiriman"/><p className="mb-4 flex items-center gap-2 text-sm text-ink/60"><MapPin size={15} />{addressReady ? `${city} · pilihan layanan untuk alamatmu` : 'Lengkapi alamat untuk melihat pilihan pengiriman.'}</p>
+          <section><StepHeading number={2} title="Alamat pengiriman"/><div className="grid gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2 flex flex-col gap-1.5 text-sm font-medium"><label htmlFor="destination-search">Cari kota / kecamatan</label><input type="hidden" {...register('destinationId')} /><input type="hidden" {...register('destinationLabel')} /><div className="relative" onBlurCapture={event => { const nextTarget = event.relatedTarget; if (!(nextTarget instanceof Node) || !event.currentTarget.contains(nextTarget)) setDestinationOpen(false) }}>
+              <input id="destination-search" type="text" role="combobox" aria-autocomplete="list" aria-expanded={destinationOpen && !destinationId && destinationQuery.trim().length >= 3} aria-controls={destinationOpen && !destinationId && destinationQuery.trim().length >= 3 ? 'destination-results' : undefined} aria-activedescendant={activeDestinationIndex >= 0 ? `destination-option-${visibleDestinations[activeDestinationIndex]?.id}` : undefined} autoComplete="off" className={control} placeholder="Cari kota / kecamatan" value={destinationLabel || destinationQuery} onFocus={() => setDestinationOpen(true)} onChange={event => { setDestinationQuery(event.target.value); setValue('destinationId', '', { shouldDirty: true, shouldValidate: true }); setValue('destinationLabel', '', { shouldDirty: true, shouldValidate: true }); setValue('courier', '', { shouldDirty: true }); setActiveDestinationIndex(-1); setDestinationOpen(true) }} onKeyDown={event => { if (event.nativeEvent.isComposing || event.keyCode === 229) return; if (event.key === 'ArrowDown' && visibleDestinations.length) { event.preventDefault(); setActiveDestinationIndex(index => Math.min(index + 1, visibleDestinations.length - 1)) } else if (event.key === 'ArrowUp' && visibleDestinations.length) { event.preventDefault(); setActiveDestinationIndex(index => Math.max(index - 1, 0)) } else if (event.key === 'Enter' && destinationOpen && activeDestinationIndex >= 0 && visibleDestinations[activeDestinationIndex]) { event.preventDefault(); selectDestination(visibleDestinations[activeDestinationIndex]) } else if (event.key === 'Escape') setDestinationOpen(false) }} aria-invalid={!!errors.destinationId || !!errors.destinationLabel}/>
+              {destinationOpen && !destinationId && destinationQuery.trim().length >= 3 && <div id="destination-results" className="absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-y-auto border border-line bg-surface shadow-lg" role={isSearchingDestinations || visibleDestinations.length === 0 ? 'status' : 'listbox'} aria-live="polite">
+                {isSearchingDestinations ? <p className="flex items-center gap-2 px-3 py-3 text-sm text-ink/60"><LoaderCircle size={15} className="animate-spin"/>Mencari lokasi…</p> : visibleDestinations.length === 0 ? <p className="px-3 py-3 text-sm text-ink/60">Lokasi tidak ditemukan.</p> : visibleDestinations.map((destination, index) => <button key={destination.id} type="button" id={`destination-option-${destination.id}`} role="option" aria-selected={activeDestinationIndex === index} className={`block min-h-11 w-full px-3 py-2 text-left text-sm transition hover:bg-pitch/10 ${activeDestinationIndex === index ? 'bg-pitch/10' : ''}`} onMouseEnter={() => setActiveDestinationIndex(index)} onClick={() => selectDestination(destination)}>{destination.label}</button>)}
+              </div>}
+              {destinationOpen && !destinationId && destinationQuery.trim().length < 3 && <p role="status" className="mt-1.5 text-xs text-ink/55">Ketik minimal 3 karakter untuk mencari.</p>}
+            </div>{(showAddressError('destinationId') ?? showAddressError('destinationLabel')) && <span role="alert" className="text-xs font-normal text-flare">{showAddressError('destinationId') ?? showAddressError('destinationLabel')}</span>}</div>
+            <div className="sm:col-span-2"><Field label="Alamat lengkap" error={showAddressError('address')}><textarea rows={2} autoComplete="street-address" className={`${control} py-3`} placeholder="Nama jalan, nomor rumah, patokan" {...register('address')} aria-invalid={!!errors.address}/></Field></div>
+            <Field label="RT/RW" error={showAddressError('rtRw')}><input autoComplete="off" className={control} placeholder="04/02" {...register('rtRw')} aria-invalid={!!errors.rtRw}/></Field>
+            <Field label="Kode pos" error={showAddressError('postal')}><input inputMode="numeric" autoComplete="postal-code" className={control} placeholder="12345" {...register('postal')} aria-invalid={!!errors.postal}/></Field>
+            <div className="sm:col-span-2"><Field label="Catatan untuk kurir (opsional)"><input className={control} placeholder="Warna pagar, jam penerimaan, dll." {...register('note')}/></Field></div>
+          </div></section>
+          <section><StepHeading number={3} title="Pengiriman"/><p className="mb-4 flex items-center gap-2 text-sm text-ink/60"><MapPin size={15} />{addressReady ? `${destinationLabel} · pilihan layanan untuk alamatmu` : 'Lengkapi alamat untuk melihat pilihan pengiriman.'}</p>
             {addressReady && <div className="flex flex-col gap-3">{isLoading && <div aria-label="Memuat tarif pengiriman" className="flex flex-col gap-2">{[1,2].map(item => <div key={item} className="h-[72px] animate-pulse border border-line bg-surface" />)}</div>}{(shippingError || quoteError) && <div role="alert" className="border border-flare/30 bg-surface p-4 text-sm">Tarif pengiriman belum dapat dimuat. <button type="button" className="ml-1 underline underline-offset-4" onClick={() => { setQuoteError(false); void mutate() }}>Coba lagi</button></div>}{quotes?.map(quote => <label key={quote.courier} className={`flex cursor-pointer items-center gap-3 border p-4 transition focus-within:ring-2 focus-within:ring-pitch ${watch('courier') === quote.courier ? 'border-pitch bg-pitch/5' : 'border-line bg-surface hover:border-ink/40'}`}><input type="radio" value={quote.courier} className="accent-pitch" {...register('courier')} aria-label={`${quote.courier} ${quote.service}`}/><div className="min-w-0 flex-1"><span className="font-semibold">{quote.courier}</span><span className="ml-2 text-xs text-ink/55">{quote.service}</span><p className="text-xs text-ink/55">Estimasi {quote.eta}</p></div><span className="price-number text-sm font-semibold">{formatRupiah(quote.cost)}</span></label>)}</div>}
           </section>
           <section><StepHeading number={4} title="Pembayaran"/><div className="grid gap-2 sm:grid-cols-2">{methods.map(method => <label key={method} className={`flex min-h-12 cursor-pointer items-center gap-3 border px-4 text-sm transition focus-within:ring-2 focus-within:ring-pitch ${paymentMethod === method ? 'border-pitch bg-pitch/5' : 'border-line bg-surface hover:border-ink/40'}`}><input type="radio" name="payment" value={method} checked={paymentMethod === method} onChange={() => setPaymentMethod(method)} className="accent-pitch"/>{method}{paymentMethod === method && <Check className="ml-auto text-pitch" size={16}/>}</label>)}</div></section>
