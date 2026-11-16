@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { ArrowRight, ShoppingBag, Trash2, X } from 'lucide-react'
 import { useCart } from '@/components/cart-context'
 import { Footer, Header, QuantityStepper, SectionHeading } from '@/components/storefront'
-import { formatRupiah } from '@/lib/mock-data'
+import { formatRupiah } from '@/shared/lib/money'
 
 type Voucher = { code: string; discount: number }
 const calculateTotals = (items: ReturnType<typeof useCart>['items'], voucher: Voucher | null) => {

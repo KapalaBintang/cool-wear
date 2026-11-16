@@ -4,7 +4,8 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Menu, Search, ShoppingBag, X } from 'lucide-react'
 import { ThemeToggle } from '@/components/theme-toggle'
-import { formatRupiah, products, type Product } from '@/lib/mock-data'
+import { formatRupiah } from '@/shared/lib/money'
+import type { Product, Category } from '@/modules/catalog/domain/types'
 import { useCart } from '@/components/cart-context'
 
 export function Button({ children, className = '', onClick, type = 'button' }: { children: React.ReactNode; className?: string; onClick?: () => void; type?: 'button' | 'submit' }) {
@@ -63,7 +64,7 @@ export function Header({ sectionPrefix = '' }: { cartCount?: number; sectionPref
   const [menuOpen, setMenuOpen] = useState(false)
   const { count: cartCount } = useCart()
   return <>
-    <div className="bg-pitch px-4 py-2 text-center text-[10px] font-medium uppercase tracking-[.16em] text-chalk">Kirim ke seluruh Indonesia · Gratis ongkir min. Rp250.000</div>
+    <div className="bg-pitch px-4 py-2 text-center text-[10px] font-medium uppercase tracking-[.16em] text-chalk">Kirim ke seluruh Indonesia · Jersey &amp; perlengkapan skuad muda</div>
     <header className="sticky top-0 z-20 border-b border-line bg-chalk">
       <div className="mx-auto flex h-[68px] max-w-[1440px] items-center justify-between px-4 sm:px-8">
         <button className="mr-3 inline-flex size-10 items-center justify-center md:hidden" aria-label={menuOpen ? 'Tutup menu' : 'Buka menu'} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
@@ -81,26 +82,47 @@ export function Footer({ sectionPrefix = '' }: { sectionPrefix?: string }) {
   return <footer id="tentang" className="bg-ink text-chalk"><div className="mx-auto grid max-w-[1440px] gap-10 px-5 py-12 sm:grid-cols-2 sm:px-8 lg:grid-cols-4 lg:py-16"><div className="sm:col-span-2"><a href={sectionPrefix ? '/' : '#atas'} className="display text-5xl">JPSCO<span className="text-flare">.</span></a><p className="mt-3 max-w-sm text-sm leading-6 text-chalk/70">Perlengkapan hari pertandingan untuk generasi lapangan berikutnya. Dibuat untuk main, bukan cuma gaya.</p></div><div><p className="mb-4 text-[10px] font-semibold uppercase tracking-[.18em] text-chalk/50">Jelajahi</p><div className="flex flex-col gap-2 text-sm"><a href={`${sectionPrefix}#koleksi`}>Semua koleksi</a><a href={`${sectionPrefix}#pilihan`}>Terlaris</a><a href={`${sectionPrefix}#tentang`}>Cerita JPSCO</a></div></div><div><p className="mb-4 text-[10px] font-semibold uppercase tracking-[.18em] text-chalk/50">Hubungi kami</p><div className="flex flex-col gap-2 text-sm"><a href="https://wa.me/6281234567890">WhatsApp toko ↗</a><a href="mailto:halo@jpsco.id">halo@jpsco.id</a></div></div></div><div className="border-t border-chalk/20 px-5 py-4 text-[10px] uppercase tracking-[.14em] text-chalk/50 sm:px-8"><div className="mx-auto flex max-w-[1440px] justify-between"><span>© 2025 JPSCO · Main bareng.</span><span>Dirancang untuk lapangan.</span></div></div></footer>
 }
 
-export function Storefront() {
+export function Storefront({
+  initialProducts = [],
+  initialCategories = [],
+}: {
+  initialProducts?: Product[]
+  initialCategories?: Category[]
+}) {
   const { addItem } = useCart()
   const [filter, setFilter] = useState('Semua')
   const [query, setQuery] = useState('')
-  const categories = ['Semua', 'Seragam Anak', 'Jersey', 'Baju Sepak Bola', 'Futsal']
-  const shownProducts = useMemo(() => products.filter(product => (filter === 'Semua' || product.category === filter) && product.name.toLowerCase().includes(query.toLowerCase())), [filter, query])
-  return <div id="atas" className="min-h-screen"><Header />
-    <main>
-      <section className="mx-auto grid max-w-[1440px] grid-cols-1 border-b border-ink md:grid-cols-[1.05fr_.95fr]">
-        <div className="relative flex min-h-[460px] flex-col justify-between overflow-hidden bg-pitch px-5 py-8 text-chalk sm:min-h-[540px] sm:px-10 sm:py-10 lg:min-h-[620px] lg:px-14">
-          <span className="hero-reveal text-[10px] font-semibold uppercase tracking-[.2em] text-chalk/65">Katalog lapangan · Edisi 01 / 25</span>
-          <span aria-hidden="true" className="pointer-events-none absolute -right-4 top-12 display select-none text-[280px] leading-none text-chalk/[.055] sm:text-[390px]">01</span>
-          <div className="relative z-10 max-w-[650px]"><p className="hero-reveal mb-4 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.2em]"><span className="h-px w-8 bg-flare" />Dibuat untuk yang terus bergerak</p><h1 className="hero-reveal display max-w-[600px] text-[clamp(4rem,12vw,9rem)] leading-[.78]">Mainnya<br />serius.<br /><span className="text-chalk/60">Gayanya</span><br /><span className="text-flare">bebas.</span></h1><p className="hero-reveal mt-6 max-w-sm text-sm leading-6 text-chalk/75 sm:text-base">Jersey dan perlengkapan bola anak yang siap nemenin setiap menit di lapangan.</p><a href="#koleksi" className="hero-reveal mt-7 inline-flex min-h-12 items-center gap-4 bg-flare px-5 text-xs font-semibold uppercase tracking-[.14em] text-surface transition-colors hover:bg-surface hover:text-ink">Lihat koleksi <ArrowRight size={16} /></a></div>
-          <div className="relative z-10 mt-10 flex items-center justify-between border-t border-chalk/25 pt-3 text-[10px] uppercase tracking-[.16em] text-chalk/60"><span>Jersey · Futsal · Kit junior</span><span>01 — 12</span></div>
-        </div>
-        <div className="relative min-h-[390px] overflow-hidden border-t border-ink bg-line md:min-h-0 md:border-l md:border-t-0">
-          <img src={products[0].images[0]} alt="Jersey Home Garuda Muda Kids" className="absolute inset-0 h-full w-full object-cover" />
-          <div className="absolute inset-x-0 bottom-0 flex items-end justify-between bg-ink p-5 text-surface sm:p-8"><div><p className="mb-2 text-[10px] uppercase tracking-[.18em]">Sorotan pekan ini · No. 01</p><p className="display text-3xl sm:text-4xl">Generasi lapangan</p></div><a href="#pilihan" aria-label="Lihat produk pilihan" className="inline-flex size-11 items-center justify-center border border-surface/70"><ArrowDownRight /></a></div>
-        </div>
-      </section>
+  const categories = initialCategories.length > 0
+    ? ['Semua', ...initialCategories.map((c) => c.name)]
+    : ['Semua', 'Seragam Anak', 'Jersey', 'Baju Sepak Bola', 'Futsal']
+
+  const shownProducts = useMemo(
+    () =>
+      initialProducts.filter(
+        (product) =>
+          (filter === 'Semua' || product.category === filter) &&
+          product.name.toLowerCase().includes(query.toLowerCase())
+      ),
+    [initialProducts, filter, query]
+  )
+  const heroProduct = initialProducts[0]
+
+  return (
+    <div id="atas" className="min-h-screen">
+      <Header />
+      <main>
+        <section className="mx-auto grid max-w-[1440px] grid-cols-1 border-b border-ink md:grid-cols-[1.05fr_.95fr]">
+          <div className="relative flex min-h-[460px] flex-col justify-between overflow-hidden bg-pitch px-5 py-8 text-chalk sm:min-h-[540px] sm:px-10 sm:py-10 lg:min-h-[620px] lg:px-14">
+            <span className="hero-reveal text-[10px] font-semibold uppercase tracking-[.2em] text-chalk/65">Katalog lapangan · Edisi 01 / 25</span>
+            <span aria-hidden="true" className="pointer-events-none absolute -right-4 top-12 display select-none text-[280px] leading-none text-chalk/[.055] sm:text-[390px]">01</span>
+            <div className="relative z-10 max-w-[650px]"><p className="hero-reveal mb-4 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.2em]"><span className="h-px w-8 bg-flare" />Dibuat untuk yang terus bergerak</p><h1 className="hero-reveal display max-w-[600px] text-[clamp(4rem,12vw,9rem)] leading-[.78]">Mainnya<br />serius.<br /><span className="text-chalk/60">Gayanya</span><br /><span className="text-flare">bebas.</span></h1><p className="hero-reveal mt-6 max-w-sm text-sm leading-6 text-chalk/75 sm:text-base">Jersey dan perlengkapan bola anak yang siap nemenin setiap menit di lapangan.</p><a href="#koleksi" className="hero-reveal mt-7 inline-flex min-h-12 items-center gap-4 bg-flare px-5 text-xs font-semibold uppercase tracking-[.14em] text-surface transition-colors hover:bg-surface hover:text-ink">Lihat koleksi <ArrowRight size={16} /></a></div>
+            <div className="relative z-10 mt-10 flex items-center justify-between border-t border-chalk/25 pt-3 text-[10px] uppercase tracking-[.16em] text-chalk/60"><span>Jersey · Futsal · Kit junior</span><span>01 — 12</span></div>
+          </div>
+          <div className="relative min-h-[390px] overflow-hidden border-t border-ink bg-line md:min-h-0 md:border-l md:border-t-0">
+            <img src={heroProduct?.images[0] || 'https://placehold.co/600x750/F3EFE6/121212?text=GARUDA+MUDA'} alt={heroProduct?.name || 'Jersey JPSCO'} className="absolute inset-0 h-full w-full object-cover" />
+            <div className="absolute inset-x-0 bottom-0 flex items-end justify-between bg-ink p-5 text-surface sm:p-8"><div><p className="mb-2 text-[10px] uppercase tracking-[.18em]">Sorotan pekan ini · No. 01</p><p className="display text-3xl sm:text-4xl">Generasi lapangan</p></div><a href="#pilihan" aria-label="Lihat produk pilihan" className="inline-flex size-11 items-center justify-center border border-surface/70"><ArrowDownRight /></a></div>
+          </div>
+        </section>
       <div className="overflow-hidden border-b border-ink bg-flare py-3 text-surface"><div className="flex min-w-max items-center gap-7 px-4 text-[10px] font-semibold uppercase tracking-[.19em]"><span>Untuk skuad muda</span><span aria-hidden="true">/</span><span>Dari latihan ke final</span><span aria-hidden="true">/</span><span>Jersey yang ikut bergerak</span><span aria-hidden="true">/</span><span>Untuk skuad muda</span><span aria-hidden="true">/</span><span>Dari latihan ke final</span></div></div>
       <section id="koleksi" className="mx-auto max-w-[1440px] px-4 py-12 sm:px-8 sm:py-16 lg:py-20">
         <SectionHeading eyebrow="Perlengkapan pilihan · 2025" title="Turun ke lapangan" action="Lihat semua" />
@@ -111,4 +133,5 @@ export function Storefront() {
       <section id="pilihan" className="border-y border-ink bg-surface"><div className="mx-auto grid max-w-[1440px] md:grid-cols-[.9fr_1.1fr]"><div className="flex flex-col justify-between border-b border-ink p-5 sm:p-10 md:border-b-0 md:border-r lg:p-14"><div><p className="mb-4 text-[10px] font-semibold uppercase tracking-[.18em] text-pitch">Cerita dari pinggir lapangan · 001</p><h2 className="display max-w-xl text-6xl leading-[.83] sm:text-8xl">Bukan<br />cuma<br /><span className="text-pitch">seragam.</span></h2><p className="mt-6 max-w-md text-sm leading-6 text-ink/70">Setiap sesi latihan, tendangan pertama, sampai selebrasi kecil setelah gol. JPSCO hadir buat semua cerita yang mulai dari lapangan dekat rumah.</p></div><a href="#koleksi" className="mt-9 inline-flex items-center gap-3 border-b border-ink pb-2 text-xs font-semibold uppercase tracking-[.14em]">Kenali perlengkapannya <ArrowUpRight size={15} /></a></div><div className="grid grid-cols-2"><div className="flex aspect-square flex-col justify-between border-b border-r border-line p-4 sm:p-7"><span className="text-[10px] uppercase tracking-[.18em]">01 / Bahan</span><span className="display text-4xl leading-[.9] sm:text-6xl">Ringan<br />dipakai.</span><p className="max-w-[190px] text-xs leading-5 text-ink/60">Bahan pilihan untuk gerak yang lebih leluasa.</p></div><div className="flex aspect-square flex-col justify-between border-b border-line p-4 sm:p-7"><span className="text-[10px] uppercase tracking-[.18em]">02 / Ukuran</span><span className="display text-4xl leading-[.9] sm:text-6xl">Pas buat<br />skuad.</span><p className="max-w-[190px] text-xs leading-5 text-ink/60">Ukuran anak sampai dewasa, tinggal pilih.</p></div><div className="flex aspect-square flex-col justify-between border-r border-line p-4 sm:p-7"><span className="text-[10px] uppercase tracking-[.18em]">03 / Kirim</span><span className="display text-4xl leading-[.9] sm:text-6xl">Main di<br />mana saja.</span><p className="max-w-[190px] text-xs leading-5 text-ink/60">Kami kirim perlengkapanmu ke seluruh Indonesia.</p></div><div className="flex aspect-square flex-col justify-between bg-pitch p-4 text-chalk sm:p-7"><span className="text-[10px] uppercase tracking-[.18em] text-chalk/60">04 / JPSCO</span><span className="display text-5xl leading-[.85] sm:text-7xl">Siap<br />kick-off.</span><span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider">Cek koleksi <ArrowUpRight size={14} /></span></div></div></div></section>
       <section className="mx-auto flex max-w-[1440px] flex-col gap-5 px-4 py-12 sm:flex-row sm:items-end sm:justify-between sm:px-8 sm:py-16"><div><p className="mb-2 text-[10px] font-semibold uppercase tracking-[.18em] text-pitch">Jangan sampai ketinggalan</p><h2 className="display text-5xl leading-none sm:text-6xl">Ada di bangku cadangan?</h2><p className="mt-2 text-sm text-ink/65">Tanya ukuran dan stok langsung lewat WhatsApp.</p></div><a href="https://wa.me/6281234567890" className="inline-flex min-h-12 items-center justify-center gap-3 bg-ink px-5 text-xs font-semibold uppercase tracking-[.14em] text-chalk hover:bg-pitch">Chat tim JPSCO <ArrowUpRight size={15} /></a></section>
     </main><Footer /></div>
+  )
 }

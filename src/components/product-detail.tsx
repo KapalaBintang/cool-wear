@@ -4,7 +4,8 @@ import { useMemo, useState } from 'react'
 import { ArrowLeft, ArrowUpRight, Check, ChevronDown, Ruler, ShoppingBag } from 'lucide-react'
 import { useCart } from '@/components/cart-context'
 import { Badge, Footer, Header, Price, ProductCard, QuantityStepper, SectionHeading } from '@/components/storefront'
-import { formatRupiah, products, type Product } from '@/lib/mock-data'
+import { formatRupiah } from '@/shared/lib/money'
+import type { Product } from '@/modules/catalog/domain/types'
 
 function SizeChart({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<'anak' | 'dewasa'>('anak')
@@ -21,7 +22,7 @@ function SizeChart({ onClose }: { onClose: () => void }) {
   </div>
 }
 
-export function ProductDetail({ product }: { product: Product }) {
+export function ProductDetail({ product, relatedProducts = [] }: { product: Product; relatedProducts?: Product[] }) {
   const { addItem } = useCart()
   const colors = [...new Set(product.variants.map(variant => variant.color))]
   const [color, setColor] = useState(colors[0] ?? '')
@@ -33,7 +34,7 @@ export function ProductDetail({ product }: { product: Product }) {
   const [sizeError, setSizeError] = useState(false)
   const chosen = variants.find(variant => variant.size === size)
   const availableSizes = [...new Set(product.variants.map(variant => variant.size))]
-  const related = products.filter(item => item.category === product.category && item.id !== product.id).slice(0, 4)
+  const related = relatedProducts.filter(item => item.id !== product.id).slice(0, 4)
   const whatsappText = encodeURIComponent(`Halo JPSCO, saya ingin tanya ukuran untuk ${product.name}.`)
   const images = product.images.length ? product.images : []
   const submit = () => {
