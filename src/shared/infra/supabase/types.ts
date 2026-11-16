@@ -1,0 +1,486 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type OrderStatus =
+  | 'pending_payment'
+  | 'paid'
+  | 'processing'
+  | 'shipped'
+  | 'completed'
+  | 'cancelled'
+  | 'expired'
+
+export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'expired' | 'canceled'
+export type DiscountType = 'percent' | 'fixed'
+
+export interface Database {
+  public: {
+    Tables: {
+      profiles: {
+        Row: {
+          id: string
+          full_name: string | null
+          role: 'admin'
+          created_at: string
+        }
+        Insert: {
+          id: string
+          full_name?: string | null
+          role?: 'admin'
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          full_name?: string | null
+          role?: 'admin'
+          created_at?: string
+        }
+        Relationships: []
+      }
+      categories: {
+        Row: {
+          id: number
+          slug: string
+          name: string
+          sort_order: number
+        }
+        Insert: {
+          id?: number
+          slug: string
+          name: string
+          sort_order?: number
+        }
+        Update: {
+          id?: number
+          slug?: string
+          name?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      products: {
+        Row: {
+          id: string
+          slug: string
+          name: string
+          category_id: number | null
+          description: string | null
+          material: string | null
+          price: number
+          compare_price: number | null
+          weight_gram: number
+          is_active: boolean
+          is_new: boolean
+          is_best_seller: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          slug: string
+          name: string
+          category_id?: number | null
+          description?: string | null
+          material?: string | null
+          price: number
+          compare_price?: number | null
+          weight_gram?: number
+          is_active?: boolean
+          is_new?: boolean
+          is_best_seller?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          slug?: string
+          name?: string
+          category_id?: number | null
+          description?: string | null
+          material?: string | null
+          price?: number
+          compare_price?: number | null
+          weight_gram?: number
+          is_active?: boolean
+          is_new?: boolean
+          is_best_seller?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      product_images: {
+        Row: {
+          id: string
+          product_id: string
+          url: string
+          sort_order: number
+        }
+        Insert: {
+          id?: string
+          product_id: string
+          url: string
+          sort_order?: number
+        }
+        Update: {
+          id?: string
+          product_id?: string
+          url?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      product_variants: {
+        Row: {
+          id: string
+          product_id: string
+          sku: string | null
+          size: string
+          color: string
+          stock: number
+        }
+        Insert: {
+          id?: string
+          product_id: string
+          sku?: string | null
+          size: string
+          color?: string
+          stock?: number
+        }
+        Update: {
+          id?: string
+          product_id?: string
+          sku?: string | null
+          size?: string
+          color?: string
+          stock?: number
+        }
+        Relationships: []
+      }
+      vouchers: {
+        Row: {
+          id: string
+          code: string
+          type: DiscountType
+          value: number
+          min_purchase: number
+          max_discount: number | null
+          quota: number | null
+          used_count: number
+          starts_at: string | null
+          ends_at: string | null
+          is_active: boolean
+        }
+        Insert: {
+          id?: string
+          code: string
+          type: DiscountType
+          value: number
+          min_purchase?: number
+          max_discount?: number | null
+          quota?: number | null
+          used_count?: number
+          starts_at?: string | null
+          ends_at?: string | null
+          is_active?: boolean
+        }
+        Update: {
+          id?: string
+          code?: string
+          type?: DiscountType
+          value?: number
+          min_purchase?: number
+          max_discount?: number | null
+          quota?: number | null
+          used_count?: number
+          starts_at?: string | null
+          ends_at?: string | null
+          is_active?: boolean
+        }
+        Relationships: []
+      }
+      orders: {
+        Row: {
+          id: string
+          order_number: string
+          status: OrderStatus
+          buyer_name: string
+          buyer_phone: string
+          buyer_email: string | null
+          address_line: string
+          province_name: string | null
+          city_name: string | null
+          district_name: string | null
+          subdistrict_name: string | null
+          destination_id: string
+          destination_label: string | null
+          postal_code: string | null
+          note: string | null
+          courier: string
+          courier_service: string
+          shipping_etd: string | null
+          shipping_cost: number
+          tracking_number: string | null
+          voucher_id: string | null
+          subtotal: number
+          discount: number
+          total: number
+          expires_at: string
+          paid_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          order_number?: string
+          status?: OrderStatus
+          buyer_name: string
+          buyer_phone: string
+          buyer_email?: string | null
+          address_line: string
+          province_name?: string | null
+          city_name?: string | null
+          district_name?: string | null
+          subdistrict_name?: string | null
+          destination_id: string
+          destination_label?: string | null
+          postal_code?: string | null
+          note?: string | null
+          courier: string
+          courier_service: string
+          shipping_etd?: string | null
+          shipping_cost: number
+          tracking_number?: string | null
+          voucher_id?: string | null
+          subtotal?: number
+          discount?: number
+          total?: number
+          expires_at?: string
+          paid_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          order_number?: string
+          status?: OrderStatus
+          buyer_name?: string
+          buyer_phone?: string
+          buyer_email?: string | null
+          address_line?: string
+          province_name?: string | null
+          city_name?: string | null
+          district_name?: string | null
+          subdistrict_name?: string | null
+          destination_id?: string
+          destination_label?: string | null
+          postal_code?: string | null
+          note?: string | null
+          courier?: string
+          courier_service?: string
+          shipping_etd?: string | null
+          shipping_cost?: number
+          tracking_number?: string | null
+          voucher_id?: string | null
+          subtotal?: number
+          discount?: number
+          total?: number
+          expires_at?: string
+          paid_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      order_items: {
+        Row: {
+          id: string
+          order_id: string
+          variant_id: string
+          product_name: string
+          size: string
+          color: string
+          unit_price: number
+          qty: number
+          weight_gram: number
+        }
+        Insert: {
+          id?: string
+          order_id: string
+          variant_id: string
+          product_name: string
+          size: string
+          color: string
+          unit_price: number
+          qty: number
+          weight_gram: number
+        }
+        Update: {
+          id?: string
+          order_id?: string
+          variant_id?: string
+          product_name?: string
+          size?: string
+          color?: string
+          unit_price?: number
+          qty?: number
+          weight_gram?: number
+        }
+        Relationships: []
+      }
+      order_status_history: {
+        Row: {
+          id: number
+          order_id: string
+          status: OrderStatus
+          created_at: string
+        }
+        Insert: {
+          id?: number
+          order_id: string
+          status: OrderStatus
+          created_at?: string
+        }
+        Update: {
+          id?: number
+          order_id?: string
+          status?: OrderStatus
+          created_at?: string
+        }
+        Relationships: []
+      }
+      payments: {
+        Row: {
+          id: string
+          order_id: string
+          provider: string
+          method: string
+          provider_ref: string | null
+          amount: number
+          status: PaymentStatus
+          va_number: string | null
+          qr_string: string | null
+          payment_url: string | null
+          expires_at: string | null
+          paid_at: string | null
+          needs_manual_refund: boolean
+          raw_response: Json | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          order_id: string
+          provider?: string
+          method: string
+          provider_ref?: string | null
+          amount: number
+          status?: PaymentStatus
+          va_number?: string | null
+          qr_string?: string | null
+          payment_url?: string | null
+          expires_at?: string | null
+          paid_at?: string | null
+          needs_manual_refund?: boolean
+          raw_response?: Json | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          order_id?: string
+          provider?: string
+          method?: string
+          provider_ref?: string | null
+          amount?: number
+          status?: PaymentStatus
+          va_number?: string | null
+          qr_string?: string | null
+          payment_url?: string | null
+          expires_at?: string | null
+          paid_at?: string | null
+          needs_manual_refund?: boolean
+          raw_response?: Json | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      webhook_events: {
+        Row: {
+          id: number
+          provider: string
+          event_id: string
+          payload: Json
+          received_at: string
+          processed_at: string | null
+          error: string | null
+        }
+        Insert: {
+          id?: number
+          provider: string
+          event_id: string
+          payload: Json
+          received_at?: string
+          processed_at?: string | null
+          error?: string | null
+        }
+        Update: {
+          id?: number
+          provider?: string
+          event_id?: string
+          payload?: Json
+          received_at?: string
+          processed_at?: string | null
+          error?: string | null
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      v_sales_daily: {
+        Row: {
+          day: string | null
+          orders: number | null
+          revenue: number | null
+        }
+      }
+    }
+    Functions: {
+      create_order: {
+        Args: {
+          p_buyer: Json
+          p_items: Json
+          p_voucher_code: string | null
+          p_shipping: Json
+        }
+        Returns: string
+      }
+      mark_order_paid: {
+        Args: {
+          p_order_id: string
+          p_amount: number
+          p_payment_id?: string | null
+        }
+        Returns: boolean
+      }
+      expire_order: {
+        Args: {
+          p_order_id: string
+          p_new_status?: OrderStatus
+        }
+        Returns: boolean
+      }
+      expire_stale_orders: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      is_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+    }
+  }
+}
