@@ -494,6 +494,36 @@ export type Database = {
       }
     }
     Functions: {
+      admin_create_product: {
+        Args: {
+          p_product: Json
+        }
+        Returns: string
+      }
+      admin_update_product: {
+        Args: {
+          p_product: Json
+        }
+        Returns: string
+      }
+      admin_delete_product: {
+        Args: {
+          p_product_id: string
+        }
+        Returns: Json
+      }
+      admin_update_variant_stock: {
+        Args: {
+          p_updates: Json
+        }
+        Returns: boolean
+      }
+      admin_delete_voucher: {
+        Args: {
+          p_voucher_id: string
+        }
+        Returns: Json
+      }
       admin_transition_order: {
         Args: {
           p_order_id: string

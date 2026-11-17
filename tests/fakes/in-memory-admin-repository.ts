@@ -2,12 +2,19 @@ import { ConflictError, NotFoundError, ValidationError } from '@/shared/errors'
 import type {
   AdminOrderDetail,
   AdminOrderSummary,
+  AdminProductInput,
+  AdminProductItem,
+  AdminVariantStockRow,
+  AdminVoucherInput,
+  AdminVoucherItem,
   DashboardStats,
   ListOrdersQuery,
   ManualRefundItem,
   OrderStatus,
   PaymentStatus,
+  SignedUploadUrlResult,
   TransitionOrderInput,
+  VariantStockUpdateItem,
 } from '@/modules/admin'
 import { mapOrderStatusLabel, validateStatusTransition } from '@/modules/admin'
 import type { AdminRepository, AuditLogger, OrderPaymentCanceller } from '@/modules/admin/application/ports'
@@ -18,6 +25,9 @@ export class InMemoryAdminRepository
 {
   public orders: Map<string, AdminOrderDetail> = new Map()
   public refunds: Map<string, ManualRefundItem> = new Map()
+  public products: Map<string, AdminProductItem> = new Map()
+  public vouchers: Map<string, AdminVoucherItem> = new Map()
+  public orderedVariantIds: Set<string> = new Set()
   public auditLogs: Array<{
     actorId: string
     action: string
@@ -203,5 +213,292 @@ export class InMemoryAdminRepository
     detail?: Record<string, unknown>
   }): Promise<void> {
     this.auditLogs.push(event)
+  }
+
+  // -------------------------------------------------------------------------
+  // Products & Stock in-memory implementation
+  // -------------------------------------------------------------------------
+
+  async countActiveProducts(): Promise<number> {
+    return Array.from(this.products.values()).filter((p) => p.isActive).length
+  }
+
+  async listProducts(query?: { search?: string; category?: string }): Promise<AdminProductItem[]> {
+    let list = Array.from(this.products.values())
+    if (query?.search?.trim()) {
+      const s = query.search.trim().toLowerCase()
+      list = list.filter((p) => p.name.toLowerCase().includes(s))
+    }
+    if (query?.category?.trim() && query.category !== 'Semua kategori') {
+      const c = query.category.trim().toLowerCase()
+      list = list.filter((p) => p.categoryName?.toLowerCase() === c)
+    }
+    return list
+  }
+
+  async getProduct(id: string): Promise<AdminProductItem | null> {
+    return this.products.get(id) ?? null
+  }
+
+  async createProduct(input: AdminProductInput): Promise<{ id: string }> {
+    const id = input.id || `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    const slug = input.slug || input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+
+    const variants = (input.variants || []).map((v, i) => ({
+      id: v.id || `var-${id}-${i}`,
+      size: v.size,
+      color: v.color,
+      stock: v.stock,
+      sku: v.sku ?? null,
+    }))
+
+    const product: AdminProductItem = {
+      id,
+      name: input.name,
+      slug,
+      categoryId: input.categoryId ?? 1,
+      categoryName: input.category || 'Jersey',
+      description: input.description,
+      material: input.material,
+      price: input.price,
+      comparePrice: input.comparePrice ?? null,
+      weightGram: input.weightGram ?? 250,
+      isActive: input.isActive ?? true,
+      isNew: input.isNew ?? false,
+      isBestSeller: input.isBestSeller ?? false,
+      images: input.images || [],
+      variants,
+      totalStock: variants.reduce((sum, v) => sum + v.stock, 0),
+      createdAt: new Date().toISOString(),
+    }
+
+    this.products.set(id, product)
+    return { id }
+  }
+
+  async updateProduct(input: AdminProductInput & { id: string }): Promise<{ id: string }> {
+    const existing = this.products.get(input.id)
+    if (!existing) {
+      throw new NotFoundError('Produk tidak ditemukan.')
+    }
+
+    const variants = (input.variants || []).map((v, i) => ({
+      id: v.id || `var-${input.id}-${i}`,
+      size: v.size,
+      color: v.color,
+      stock: v.stock,
+      sku: v.sku ?? null,
+    }))
+
+    const updated: AdminProductItem = {
+      ...existing,
+      name: input.name,
+      slug: input.slug || existing.slug,
+      categoryId: input.categoryId ?? existing.categoryId,
+      categoryName: input.category || existing.categoryName,
+      description: input.description,
+      material: input.material,
+      price: input.price,
+      comparePrice: input.comparePrice ?? null,
+      weightGram: input.weightGram ?? existing.weightGram,
+      isActive: input.isActive ?? existing.isActive,
+      isNew: input.isNew ?? existing.isNew,
+      isBestSeller: input.isBestSeller ?? existing.isBestSeller,
+      images: input.images ?? existing.images,
+      variants,
+      totalStock: variants.reduce((sum, v) => sum + v.stock, 0),
+    }
+
+    this.products.set(input.id, updated)
+    return { id: input.id }
+  }
+
+  async toggleProductActive(id: string, isActive: boolean): Promise<{ id: string; isActive: boolean }> {
+    const existing = this.products.get(id)
+    if (!existing) {
+      throw new NotFoundError('Produk tidak ditemukan.')
+    }
+    existing.isActive = isActive
+    return { id, isActive }
+  }
+
+  async deleteProduct(id: string): Promise<{ id: string; action: 'archived' | 'deleted' }> {
+    const existing = this.products.get(id)
+    if (!existing) {
+      throw new NotFoundError('Produk tidak ditemukan.')
+    }
+
+    const hasOrder = existing.variants.some((v) => this.orderedVariantIds.has(v.id))
+    if (hasOrder) {
+      existing.isActive = false
+      return { id, action: 'archived' }
+    } else {
+      this.products.delete(id)
+      return { id, action: 'deleted' }
+    }
+  }
+
+  async updateVariantStock(updates: VariantStockUpdateItem[]): Promise<void> {
+    for (const update of updates) {
+      let foundVariant: { id: string; stock: number } | null = null
+      let parentProduct: AdminProductItem | null = null
+
+      for (const prod of this.products.values()) {
+        const v = prod.variants.find((item) => item.id === update.variantId)
+        if (v) {
+          foundVariant = v
+          parentProduct = prod
+          break
+        }
+      }
+
+      if (!foundVariant || !parentProduct) {
+        throw new NotFoundError(`Varian ${update.variantId} tidak ditemukan.`)
+      }
+
+      if (foundVariant.stock !== update.expectedStock) {
+        throw new ConflictError(
+          'Stok telah diperbarui oleh sesi lain. Silakan muat ulang halaman.'
+        )
+      }
+
+      foundVariant.stock = update.newStock
+      parentProduct.totalStock = parentProduct.variants.reduce((sum, v) => sum + v.stock, 0)
+    }
+  }
+
+  async listStockRows(query?: { search?: string }): Promise<AdminVariantStockRow[]> {
+    const rows: AdminVariantStockRow[] = []
+    for (const prod of this.products.values()) {
+      for (const v of prod.variants) {
+        rows.push({
+          variantId: v.id,
+          productId: prod.id,
+          productName: prod.name,
+          productImage: prod.images[0] || '/placeholder.png',
+          size: v.size,
+          color: v.color,
+          sku: v.sku,
+          stock: v.stock,
+        })
+      }
+    }
+
+    if (query?.search?.trim()) {
+      const s = query.search.trim().toLowerCase()
+      return rows.filter(
+        (r) =>
+          r.productName.toLowerCase().includes(s) ||
+          r.size.toLowerCase().includes(s) ||
+          r.color.toLowerCase().includes(s)
+      )
+    }
+
+    return rows
+  }
+
+  // -------------------------------------------------------------------------
+  // Vouchers in-memory implementation
+  // -------------------------------------------------------------------------
+
+  async listVouchers(): Promise<AdminVoucherItem[]> {
+    return Array.from(this.vouchers.values())
+  }
+
+  async getVoucher(id: string): Promise<AdminVoucherItem | null> {
+    return this.vouchers.get(id) ?? null
+  }
+
+  async createVoucher(input: AdminVoucherInput): Promise<{ id: string }> {
+    const code = input.code.trim().toUpperCase()
+    for (const v of this.vouchers.values()) {
+      if (v.code === code) {
+        throw new ConflictError('Kode voucher sudah digunakan. Gunakan kode lain.')
+      }
+    }
+
+    const id = `vouch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    const voucher: AdminVoucherItem = {
+      id,
+      code,
+      type: input.type,
+      typeLabel: input.type === 'percent' ? 'Persen' : 'Nominal',
+      value: input.value,
+      minPurchase: input.minPurchase,
+      maxDiscount: input.maxDiscount ?? null,
+      quota: input.quota ?? null,
+      usedCount: 0,
+      startsAt: input.startsAt ?? null,
+      endsAt: input.endsAt ?? null,
+      isActive: input.isActive ?? true,
+    }
+
+    this.vouchers.set(id, voucher)
+    return { id }
+  }
+
+  async updateVoucher(id: string, input: Partial<AdminVoucherInput>): Promise<{ id: string }> {
+    const existing = this.vouchers.get(id)
+    if (!existing) {
+      throw new NotFoundError('Voucher tidak ditemukan.')
+    }
+
+    if (input.code) {
+      const code = input.code.trim().toUpperCase()
+      for (const [vId, v] of this.vouchers.entries()) {
+        if (vId !== id && v.code === code) {
+          throw new ConflictError('Kode voucher sudah digunakan. Gunakan kode lain.')
+        }
+      }
+      existing.code = code
+    }
+
+    if (input.type) {
+      existing.type = input.type
+      existing.typeLabel = input.type === 'percent' ? 'Persen' : 'Nominal'
+    }
+    if (input.value !== undefined) existing.value = input.value
+    if (input.minPurchase !== undefined) existing.minPurchase = input.minPurchase
+    if (input.maxDiscount !== undefined) existing.maxDiscount = input.maxDiscount ?? null
+    if (input.quota !== undefined) existing.quota = input.quota ?? null
+    if (input.startsAt !== undefined) existing.startsAt = input.startsAt ?? null
+    if (input.endsAt !== undefined) existing.endsAt = input.endsAt ?? null
+    if (input.isActive !== undefined) existing.isActive = input.isActive
+
+    return { id }
+  }
+
+  async toggleVoucherActive(id: string, isActive: boolean): Promise<{ id: string; isActive: boolean }> {
+    const existing = this.vouchers.get(id)
+    if (!existing) {
+      throw new NotFoundError('Voucher tidak ditemukan.')
+    }
+    existing.isActive = isActive
+    return { id, isActive }
+  }
+
+  async deleteVoucher(id: string): Promise<{ id: string; action: 'deactivated' | 'deleted' }> {
+    const existing = this.vouchers.get(id)
+    if (!existing) {
+      throw new NotFoundError('Voucher tidak ditemukan.')
+    }
+
+    if (existing.usedCount > 0) {
+      existing.isActive = false
+      return { id, action: 'deactivated' }
+    } else {
+      this.vouchers.delete(id)
+      return { id, action: 'deleted' }
+    }
+  }
+
+  async createProductImageUploadUrl(filename: string, _contentType: string): Promise<SignedUploadUrlResult> {
+    const path = `products/${Date.now()}-${filename}`
+    return {
+      signedUrl: `https://storage.example.com/upload/${path}`,
+      token: 'mock-upload-token',
+      path,
+      publicUrl: `https://storage.example.com/product-images/${path}`,
+    }
   }
 }

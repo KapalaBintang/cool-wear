@@ -473,12 +473,71 @@ function voucherValue(voucher: AdminVoucher) { return voucher.type === 'Persen' 
 export function AdminVouchers() {
   const { vouchers, setVouchers } = useAdminStore()
   const [form, setForm] = useState<{ item?: AdminVoucher } | null>(null)
-  const save = (draft: VoucherDraft) => {
-    if (form?.item) setVouchers(current => current.map(item => item.id === form.item?.id ? { ...item, ...draft } : item))
-    else setVouchers(current => [{ ...draft, id: `v${Date.now()}`, used: 0 }, ...current])
+  const save = async (draft: VoucherDraft) => {
+    try {
+      const payload = {
+        code: draft.code,
+        type: draft.type === 'Persen' ? 'percent' : 'fixed',
+        value: draft.value,
+        minPurchase: draft.minimum,
+        startsAt: draft.starts,
+        endsAt: draft.ends,
+        quota: draft.quota,
+        isActive: draft.active,
+      }
+
+      if (form?.item) {
+        const res = await fetch(`/api/admin/vouchers/${form.item.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+        if (!res.ok) {
+          const err = await res.json().catch(() => null)
+          alert(err?.error?.userMessage || 'Gagal memperbarui voucher.')
+          return
+        }
+        setVouchers(current => current.map(item => item.id === form.item?.id ? { ...item, ...draft } : item))
+      } else {
+        const res = await fetch('/api/admin/vouchers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+        if (!res.ok) {
+          const err = await res.json().catch(() => null)
+          alert(err?.error?.userMessage || 'Gagal membuat voucher.')
+          return
+        }
+        const data = await res.json()
+        setVouchers(current => [{ ...draft, id: data.id || `v${Date.now()}`, used: 0 }, ...current])
+      }
+    } catch {
+      alert('Terjadi kesalahan koneksi saat menyimpan voucher.')
+    }
     setForm(null)
   }
   return <><Heading eyebrow="Promosi" title="Voucher" detail="Atur kode diskon, masa berlaku, dan kuota promosi toko." action={<Button onClick={() => setForm({})}><span className="text-base leading-none">+</span> Buat voucher</Button>}/>
     <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3"><div className={`${panel} p-3.5`}><p className="text-[9px] font-bold uppercase tracking-[.12em] text-ink/50">Semua voucher</p><p className="price-number mt-1 text-2xl font-bold">{vouchers.length}</p></div><div className={`${panel} p-3.5`}><p className="text-[9px] font-bold uppercase tracking-[.12em] text-ink/50">Sedang aktif</p><p className="price-number mt-1 text-2xl font-bold text-pitch">{vouchers.filter(item => item.active).length}</p></div><div className={`${panel} col-span-2 p-3.5 sm:col-span-1`}><p className="text-[9px] font-bold uppercase tracking-[.12em] text-ink/50">Total digunakan</p><p className="price-number mt-1 text-2xl font-bold">{vouchers.reduce((sum, item) => sum + item.used, 0)}</p></div></div>
-    <section className={panel}><div className="flex items-center justify-between border-b border-line px-4 py-3"><div><h2 className="display text-2xl leading-none">Daftar voucher</h2><p className="mt-1 text-[10px] text-ink/45">Status dan kuota promosi saat ini.</p></div><span className="inline-flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[.1em] text-ink/45"><TicketPercent size={13}/> Kode promosi</span></div>{vouchers.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-xs"><thead><tr className="border-b border-line bg-chalk/60 text-[9px] font-bold uppercase tracking-[.1em] text-ink/45"><th className="px-4 py-3">Kode</th><th className="px-3 py-3">Diskon</th><th className="px-3 py-3">Min. belanja</th><th className="px-3 py-3">Masa berlaku</th><th className="px-3 py-3">Kuota</th><th className="px-3 py-3">Status</th><th className="px-4 py-3 text-right">Aksi</th></tr></thead><tbody>{vouchers.map(voucher => <tr key={voucher.id} className="border-b border-line/70 last:border-0 hover:bg-chalk/55"><td className="px-4 py-3"><span className="inline-flex border border-dashed border-pitch/50 bg-pitch/[.035] px-2 py-1 font-mono text-[11px] font-bold tracking-[.08em] text-pitch">{voucher.code}</span></td><td className="price-number px-3 py-3 font-bold">{voucherValue(voucher)}</td><td className="price-number px-3 py-3">{formatRupiah(voucher.minimum)}</td><td className="px-3 py-3 text-[10px] text-ink/55">{new Date(`${voucher.starts}T00:00:00`).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })} – {new Date(`${voucher.ends}T00:00:00`).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}</td><td className="px-3 py-3"><span className="price-number font-semibold">{voucher.used}</span><span className="text-ink/40"> / {voucher.quota}</span><div className="mt-1 h-1 w-20 bg-line"><span className="block h-full bg-pitch" style={{ width: `${Math.min(100, voucher.quota ? voucher.used / voucher.quota * 100 : 0)}%` }}/></div></td><td className="px-3 py-3">{voucher.active ? <Tag tone="good">Aktif</Tag> : <Tag>Nonaktif</Tag>}</td><td className="px-4 py-3"><div className="flex justify-end gap-1"><button aria-label={`Edit ${voucher.code}`} onClick={() => setForm({ item: voucher })} className="inline-flex min-h-8 border border-line bg-surface px-2.5 text-[9px] font-bold uppercase tracking-[.08em] hover:border-ink">Edit</button><button aria-label={`Hapus ${voucher.code}`} onClick={() => { if (window.confirm(`Hapus voucher ${voucher.code}? Tindakan ini hanya menghapus dari data demo.`)) setVouchers(current => current.filter(item => item.id !== voucher.id)) }} className="inline-flex size-8 items-center justify-center text-ink/35 hover:text-flare"><Trash2 size={14}/></button></div></td></tr>)}</tbody></table></div> : <Empty title="Belum ada voucher" detail="Buat kode promo pertama untuk toko JPSCO."/>}<div className="border-t border-line px-4 py-3 text-[10px] text-ink/45">{vouchers.length} kode promosi · perubahan hanya tersimpan selama halaman terbuka</div></section>{form && <VoucherForm initial={form.item} onClose={() => setForm(null)} onSave={save}/>}</>
+    <section className={panel}><div className="flex items-center justify-between border-b border-line px-4 py-3"><div><h2 className="display text-2xl leading-none">Daftar voucher</h2><p className="mt-1 text-[10px] text-ink/45">Status dan kuota promosi saat ini.</p></div><span className="inline-flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[.1em] text-ink/45"><TicketPercent size={13}/> Kode promosi</span></div>{vouchers.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-xs"><thead><tr className="border-b border-line bg-chalk/60 text-[9px] font-bold uppercase tracking-[.1em] text-ink/45"><th className="px-4 py-3">Kode</th><th className="px-3 py-3">Diskon</th><th className="px-3 py-3">Min. belanja</th><th className="px-3 py-3">Masa berlaku</th><th className="px-3 py-3">Kuota</th><th className="px-3 py-3">Status</th><th className="px-4 py-3 text-right">Aksi</th></tr></thead><tbody>{vouchers.map(voucher => <tr key={voucher.id} className="border-b border-line/70 last:border-0 hover:bg-chalk/55"><td className="px-4 py-3"><span className="inline-flex border border-dashed border-pitch/50 bg-pitch/[.035] px-2 py-1 font-mono text-[11px] font-bold tracking-[.08em] text-pitch">{voucher.code}</span></td><td className="price-number px-3 py-3 font-bold">{voucherValue(voucher)}</td><td className="price-number px-3 py-3">{formatRupiah(voucher.minimum)}</td><td className="px-3 py-3 text-[10px] text-ink/55">{new Date(`${voucher.starts}T00:00:00`).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })} – {new Date(`${voucher.ends}T00:00:00`).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}</td><td className="px-3 py-3"><span className="price-number font-semibold">{voucher.used}</span><span className="text-ink/40"> / {voucher.quota}</span><div className="mt-1 h-1 w-20 bg-line"><span className="block h-full bg-pitch" style={{ width: `${Math.min(100, voucher.quota ? voucher.used / voucher.quota * 100 : 0)}%` }}/></div></td><td className="px-3 py-3">{voucher.active ? <Tag tone="good">Aktif</Tag> : <Tag>Nonaktif</Tag>}</td><td className="px-4 py-3"><div className="flex justify-end gap-1"><button aria-label={`Edit ${voucher.code}`} onClick={() => setForm({ item: voucher })} className="inline-flex min-h-8 border border-line bg-surface px-2.5 text-[9px] font-bold uppercase tracking-[.08em] hover:border-ink">Edit</button><button aria-label={`Hapus ${voucher.code}`} onClick={async () => {
+      if (window.confirm(`Hapus voucher ${voucher.code}?`)) {
+        try {
+          const res = await fetch(`/api/admin/vouchers/${voucher.id}`, { method: 'DELETE' })
+          if (!res.ok) {
+            const err = await res.json().catch(() => null)
+            alert(err?.error?.userMessage || 'Gagal menghapus voucher.')
+            return
+          }
+          const data = await res.json()
+          if (data?.action === 'deactivated') {
+            setVouchers(current => current.map(item => item.id === voucher.id ? { ...item, active: false } : item))
+            alert(`Voucher ${voucher.code} telah dinonaktifkan karena memiliki riwayat penggunaan.`)
+          } else {
+            setVouchers(current => current.filter(item => item.id !== voucher.id))
+          }
+        } catch {
+          alert('Gagal menghapus voucher.')
+        }
+      }
+    }} className="inline-flex size-8 items-center justify-center text-ink/35 hover:text-flare"><Trash2 size={14}/></button></div></td></tr>)}</tbody></table></div> : <Empty title="Belum ada voucher" detail="Buat kode promo pertama untuk toko JPSCO."/>}<div className="border-t border-line px-4 py-3 text-[10px] text-ink/45">{vouchers.length} kode promosi · data terhubung ke sistem</div></section>{form && <VoucherForm initial={form.item} onClose={() => setForm(null)} onSave={save}/>}</>
 }

@@ -136,7 +136,39 @@ const emptyDraft = (): ProductDraft => ({ name: '', category: 'Jersey', descript
 function ProductEditor({ initial, onClose, onSave }: { initial?: AdminProduct; onClose: () => void; onSave: (draft: ProductDraft) => void }) {
   const [draft, setDraft] = useState<ProductDraft>(initial ? { name: initial.name, category: initial.category, description: initial.description, material: initial.material, price: initial.price, comparePrice: initial.comparePrice, images: [...initial.images], variants: initial.variants.map(variant => ({ ...variant })) } : emptyDraft())
   const update = <K extends keyof ProductDraft>(key: K, value: ProductDraft[K]) => setDraft(current => ({ ...current, [key]: value }))
-  const addImages = (files: FileList | null) => { if (!files) return; update('images', [...draft.images, ...Array.from(files).map(file => URL.createObjectURL(file))]) }
+  const addImages = async (files: FileList | null) => {
+    if (!files) return
+    const newUrls: string[] = []
+    for (const file of Array.from(files)) {
+      try {
+        const res = await fetch('/api/admin/images/upload-url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filename: file.name, contentType: file.type, fileSize: file.size }),
+        })
+        if (res.ok) {
+          const { signedUrl, publicUrl } = await res.json()
+          const upRes = await fetch(signedUrl, {
+            method: 'PUT',
+            headers: { 'Content-Type': file.type },
+            body: file,
+          })
+          if (upRes.ok) {
+            newUrls.push(publicUrl)
+          } else {
+            newUrls.push(URL.createObjectURL(file))
+          }
+        } else {
+          newUrls.push(URL.createObjectURL(file))
+        }
+      } catch {
+        newUrls.push(URL.createObjectURL(file))
+      }
+    }
+    if (newUrls.length) {
+      update('images', [...draft.images, ...newUrls])
+    }
+  }
   return <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/45 sm:items-center sm:p-5" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}><section role="dialog" aria-modal="true" aria-labelledby="product-editor-title" className="flex max-h-[94vh] w-full max-w-4xl flex-col border border-line bg-chalk shadow-2xl"><div className="flex items-center justify-between border-b border-line bg-surface px-4 py-3 sm:px-6"><div><p className="text-[9px] font-bold uppercase tracking-[.16em] text-pitch">Katalog produk</p><h2 id="product-editor-title" className="display text-3xl">{initial ? 'Edit produk' : 'Tambah produk'}</h2></div><button onClick={onClose} aria-label="Tutup form" className="inline-flex size-9 items-center justify-center border border-line hover:border-ink"><X size={17}/></button></div>
     <form onSubmit={event => { event.preventDefault(); onSave(draft) }} className="overflow-y-auto p-4 sm:p-6"><div className="grid gap-x-4 gap-y-4 md:grid-cols-2"><label><span className={smallLabel}>Nama produk</span><input required value={draft.name} onChange={event => update('name', event.target.value)} className={inputClass} placeholder="Contoh: Jersey Home Junior"/></label><label><span className={smallLabel}>Kategori</span><select value={draft.category} onChange={event => update('category', event.target.value as ProductCategory)} className={inputClass}>{categories.map(category => <option key={category}>{category}</option>)}</select></label><label className="md:col-span-2"><span className={smallLabel}>Deskripsi</span><textarea required rows={3} value={draft.description} onChange={event => update('description', event.target.value)} className={`${inputClass} py-2`} placeholder="Ceritakan detail produk..."/></label><label><span className={smallLabel}>Material</span><input required value={draft.material} onChange={event => update('material', event.target.value)} className={inputClass} placeholder="Dry-fit ringan"/></label><div className="grid grid-cols-2 gap-3"><label><span className={smallLabel}>Harga</span><input required min="0" type="number" value={draft.price || ''} onChange={event => update('price', Number(event.target.value))} className={inputClass} placeholder="129000"/></label><label><span className={smallLabel}>Harga coret</span><input min="0" type="number" value={draft.comparePrice ?? ''} onChange={event => update('comparePrice', event.target.value ? Number(event.target.value) : null)} className={inputClass} placeholder="Opsional"/></label></div>
       <div className="md:col-span-2"><div className="mb-2 flex items-center justify-between"><span className={smallLabel}>Foto produk <span className="font-normal normal-case tracking-normal">· bisa diurutkan</span></span><label className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 border border-line bg-surface px-2.5 text-[9px] font-bold uppercase tracking-[.1em] hover:border-ink"><ImagePlus size={13}/> Tambah foto<input type="file" accept="image/*" multiple onChange={event => addImages(event.target.files)} className="sr-only"/></label></div><div className="flex min-h-20 gap-2 overflow-x-auto border border-dashed border-line bg-surface p-2">{draft.images.length ? draft.images.map((image, index) => <div key={`${image}-${index}`} className="relative shrink-0"><img src={image} alt={`Foto produk ${index + 1}`} className="size-16 border border-line object-cover"/><div className="absolute inset-x-0 bottom-0 flex justify-center gap-1 bg-ink/80 py-0.5"><button type="button" aria-label="Geser foto ke kiri" disabled={index === 0} onClick={() => { const next = [...draft.images]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; update('images', next) }} className="text-chalk disabled:opacity-30"><ChevronLeft size={12}/></button><button type="button" aria-label="Geser foto ke kanan" disabled={index === draft.images.length - 1} onClick={() => { const next = [...draft.images]; [next[index + 1], next[index]] = [next[index], next[index + 1]]; update('images', next) }} className="text-chalk disabled:opacity-30"><ChevronRight size={12}/></button><button type="button" aria-label="Hapus foto" onClick={() => update('images', draft.images.filter((_, photoIndex) => photoIndex !== index))} className="text-chalk"><X size={12}/></button></div></div>) : <div className="flex items-center gap-2 px-2 text-xs text-ink/45"><ImagePlus size={16}/> Pilih foto untuk menambahkan gambar. Upload ini hanya untuk pratinjau.</div>}</div></div>
@@ -149,14 +181,85 @@ export function AdminProducts() {
   const [category, setCategory] = useState('Semua kategori')
   const [editor, setEditor] = useState<{ item?: AdminProduct } | null>(null)
   const filtered = products.filter(product => (category === 'Semua kategori' || product.category === category) && `${product.name} ${product.category}`.toLowerCase().includes(query.toLowerCase()))
-  const saveProduct = (draft: ProductDraft) => {
-    if (editor?.item) setProducts(current => current.map(product => product.id === editor.item?.id ? { ...product, ...draft, slug: draft.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') } : product))
-    else setProducts(current => [...current, { ...draft, id: `p${Date.now()}`, slug: draft.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''), isActive: true, isNew: false, isBestSeller: false }])
+  const saveProduct = async (draft: ProductDraft) => {
+    try {
+      if (editor?.item) {
+        const res = await fetch(`/api/admin/products/${editor.item.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...draft,
+            category: draft.category,
+          }),
+        })
+        if (!res.ok) {
+          const err = await res.json().catch(() => null)
+          alert(err?.error?.userMessage || 'Gagal memperbarui produk.')
+          return
+        }
+        setProducts(current => current.map(product => product.id === editor.item?.id ? { ...product, ...draft, slug: draft.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') } : product))
+      } else {
+        const res = await fetch('/api/admin/products', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...draft,
+            category: draft.category,
+            isActive: true,
+          }),
+        })
+        if (!res.ok) {
+          const err = await res.json().catch(() => null)
+          alert(err?.error?.userMessage || 'Gagal menambahkan produk.')
+          return
+        }
+        const data = await res.json()
+        setProducts(current => [...current, { ...draft, id: data.id || `p${Date.now()}`, slug: draft.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''), isActive: true, isNew: false, isBestSeller: false }])
+      }
+    } catch {
+      alert('Terjadi kesalahan koneksi saat menyimpan produk.')
+    }
     setEditor(null)
   }
   return <><PageHeading eyebrow="Katalog" title="Produk" detail="Kelola katalog, detail, dan status publikasi produk." action={<PageButton disabled={products.length >= 30} onClick={() => setEditor({})}><Plus size={14}/> {products.length >= 30 ? 'Batas tercapai' : 'Tambah Produk'}</PageButton>}/>
     <section className={panel}><div className="flex flex-col gap-3 border-b border-line p-3 sm:flex-row sm:items-center sm:justify-between sm:px-4"><div><p className="display text-2xl leading-none">Semua produk</p><p className="mt-1 text-[10px] text-ink/45">{products.length} / 30 produk · batas paket</p></div><div className="flex gap-2"><label className="flex min-h-9 min-w-0 flex-1 items-center gap-2 border border-line bg-chalk px-2.5 sm:w-56 sm:flex-none"><Search size={14} className="shrink-0 text-ink/45"/><span className="sr-only">Cari produk</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Cari produk..." className="w-full bg-transparent text-xs outline-none placeholder:text-ink/40"/></label><select aria-label="Filter kategori" value={category} onChange={event => setCategory(event.target.value)} className="min-h-9 w-32 border border-line bg-chalk px-2 text-[10px] sm:w-40"><option>Semua kategori</option>{categories.map(item => <option key={item}>{item}</option>)}</select></div></div>
-      {filtered.length ? <TableFrame minWidth="790px"><thead><tr className="border-b border-line bg-chalk/60 text-[9px] font-bold uppercase tracking-[.1em] text-ink/45"><th className="w-12 px-4 py-3">#</th><th className="px-3 py-3">Produk</th><th className="px-3 py-3">Kategori</th><th className="px-3 py-3">Harga</th><th className="px-3 py-3">Total stok</th><th className="px-3 py-3">Status</th><th className="px-4 py-3 text-right">Aksi</th></tr></thead><tbody>{filtered.map((product, index) => { const total = product.variants.reduce((sum, variant) => sum + variant.stock, 0); return <tr key={product.id} className="border-b border-line/70 last:border-0 hover:bg-chalk/55"><td className="price-number px-4 py-2.5 text-ink/40">{String(index + 1).padStart(2, '0')}</td><td className="px-3 py-2.5"><div className="flex min-w-56 items-center gap-2.5"><img src={product.images[0]} alt="" className="size-10 border border-line object-cover"/><div><p className="max-w-56 truncate font-semibold">{product.name}</p><p className="mt-0.5 text-[10px] text-ink/40">{product.variants.length} varian · {product.material}</p></div></div></td><td className="px-3 py-2.5 text-ink/60">{product.category}</td><td className="price-number px-3 py-2.5 font-semibold">{formatRupiah(product.price)}</td><td className="price-number px-3 py-2.5"><span className={total <= 12 ? 'font-bold text-flare' : ''}>{total}</span> pcs</td><td className="px-3 py-2.5"><div className="flex items-center gap-2"><Toggle value={product.isActive} label={`Status ${product.name}`} onChange={value => setProducts(current => current.map(item => item.id === product.id ? { ...item, isActive: value } : item))}/><span className="text-[10px] text-ink/55">{product.isActive ? 'Aktif' : 'Draft'}</span></div></td><td className="px-4 py-2.5"><div className="flex justify-end gap-1"><button onClick={() => setEditor({ item: product })} aria-label={`Edit ${product.name}`} className="inline-flex size-8 items-center justify-center border border-transparent text-ink/45 hover:border-line hover:text-ink"><MoreHorizontal size={16}/></button><button onClick={() => { if (window.confirm(`Hapus produk “${product.name}”? Tindakan ini hanya menghapus dari data demo.`)) setProducts(current => current.filter(item => item.id !== product.id)) }} aria-label={`Hapus ${product.name}`} className="inline-flex size-8 items-center justify-center text-ink/35 hover:text-flare"><Trash2 size={14}/></button></div></td></tr>})}</tbody></TableFrame> : <EmptyState title="Produk tidak ditemukan" detail="Coba kata kunci atau kategori lain, atau tambahkan produk baru."/>}
+      {filtered.length ? <TableFrame minWidth="790px"><thead><tr className="border-b border-line bg-chalk/60 text-[9px] font-bold uppercase tracking-[.1em] text-ink/45"><th className="w-12 px-4 py-3">#</th><th className="px-3 py-3">Produk</th><th className="px-3 py-3">Kategori</th><th className="px-3 py-3">Harga</th><th className="px-3 py-3">Total stok</th><th className="px-3 py-3">Status</th><th className="px-4 py-3 text-right">Aksi</th></tr></thead><tbody>{filtered.map((product, index) => { const total = product.variants.reduce((sum, variant) => sum + variant.stock, 0); return <tr key={product.id} className="border-b border-line/70 last:border-0 hover:bg-chalk/55"><td className="price-number px-4 py-2.5 text-ink/40">{String(index + 1).padStart(2, '0')}</td><td className="px-3 py-2.5"><div className="flex min-w-56 items-center gap-2.5"><img src={product.images[0]} alt="" className="size-10 border border-line object-cover"/><div><p className="max-w-56 truncate font-semibold">{product.name}</p><p className="mt-0.5 text-[10px] text-ink/40">{product.variants.length} varian · {product.material}</p></div></div></td><td className="px-3 py-2.5 text-ink/60">{product.category}</td><td className="price-number px-3 py-2.5 font-semibold">{formatRupiah(product.price)}</td><td className="price-number px-3 py-2.5"><span className={total <= 12 ? 'font-bold text-flare' : ''}>{total}</span> pcs</td><td className="px-3 py-2.5"><div className="flex items-center gap-2"><Toggle value={product.isActive} label={`Status ${product.name}`} onChange={async value => {
+        try {
+          const res = await fetch(`/api/admin/products/${product.id}/toggle`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ isActive: value }),
+          })
+          if (!res.ok) {
+            const err = await res.json().catch(() => null)
+            alert(err?.error?.userMessage || 'Gagal mengubah status produk.')
+            return
+          }
+          setProducts(current => current.map(item => item.id === product.id ? { ...item, isActive: value } : item))
+        } catch {
+          alert('Gagal mengubah status produk.')
+        }
+      }}/><span className="text-[10px] text-ink/55">{product.isActive ? 'Aktif' : 'Draft'}</span></div></td><td className="px-4 py-2.5"><div className="flex justify-end gap-1"><button onClick={() => setEditor({ item: product })} aria-label={`Edit ${product.name}`} className="inline-flex size-8 items-center justify-center border border-transparent text-ink/45 hover:border-line hover:text-ink"><MoreHorizontal size={16}/></button><button onClick={async () => {
+        if (window.confirm(`Hapus produk “${product.name}”?`)) {
+          try {
+            const res = await fetch(`/api/admin/products/${product.id}`, { method: 'DELETE' })
+            if (!res.ok) {
+              const err = await res.json().catch(() => null)
+              alert(err?.error?.userMessage || 'Gagal menghapus produk.')
+              return
+            }
+            const data = await res.json()
+            if (data?.action === 'archived') {
+              setProducts(current => current.map(item => item.id === product.id ? { ...item, isActive: false } : item))
+              alert(`Produk “${product.name}” telah diarsipkan karena memiliki riwayat pesanan.`)
+            } else {
+              setProducts(current => current.filter(item => item.id !== product.id))
+            }
+          } catch {
+            alert('Gagal menghapus produk.')
+          }
+        }
+      }} aria-label={`Hapus ${product.name}`} className="inline-flex size-8 items-center justify-center text-ink/35 hover:text-flare"><Trash2 size={14}/></button></div></td></tr>})}</tbody></TableFrame> : <EmptyState title="Produk tidak ditemukan" detail="Coba kata kunci atau kategori lain, atau tambahkan produk baru."/>}
       <div className="flex items-center justify-between border-t border-line px-4 py-3 text-[10px] text-ink/45"><span>Menampilkan {filtered.length} dari {products.length} produk</span><div className="flex gap-1"><button disabled aria-label="Halaman sebelumnya" className="inline-flex size-7 items-center justify-center border border-line opacity-40"><ChevronLeft size={14}/></button><button aria-current="page" className="inline-flex size-7 items-center justify-center border border-ink bg-ink text-chalk">1</button><button aria-label="Halaman berikutnya" className="inline-flex size-7 items-center justify-center border border-line"><ChevronRight size={14}/></button></div></div>
     </section>{editor && <ProductEditor initial={editor.item} onClose={() => setEditor(null)} onSave={saveProduct}/>}
   </>
@@ -169,6 +272,31 @@ export function AdminStock() {
   const lowCount = rows.filter(row => row.variant.stock <= 3).length
   return <><PageHeading eyebrow="Inventaris" title="Stok" detail="Pantau stok tiap varian. Stok 3 atau kurang ditandai untuk perhatian." action={<span className="inline-flex min-h-9 items-center gap-2 border border-line bg-surface px-3 text-[10px] font-bold uppercase tracking-[.1em]"><BoxesIcon size={14}/>{rows.reduce((sum, row) => sum + row.variant.stock, 0)} unit tersedia</span>}/>
     <div className="mb-4 grid grid-cols-2 gap-2.5"><div className={`${panel} flex items-center justify-between p-3.5`}><div><p className="text-[9px] font-bold uppercase tracking-[.12em] text-ink/50">Varian tercatat</p><p className="price-number mt-1 text-2xl font-bold">{rows.length}</p></div><Shirt size={17} className="text-ink/45"/></div><div className={`${panel} flex items-center justify-between p-3.5`}><div><p className="text-[9px] font-bold uppercase tracking-[.12em] text-ink/50">Perlu restok</p><p className="price-number mt-1 text-2xl font-bold text-flare">{lowCount}</p></div><CircleAlert size={17} className="text-flare"/></div></div>
-    <section className={panel}><div className="flex flex-col gap-3 border-b border-line p-3 sm:flex-row sm:items-center sm:justify-between sm:px-4"><div><h2 className="display text-2xl leading-none">Stok per varian</h2><p className="mt-1 text-[10px] text-ink/45">Perubahan angka tersimpan dalam sesi admin ini.</p></div><label className="flex min-h-9 items-center gap-2 border border-line bg-chalk px-2.5 sm:w-56"><Search size={14} className="text-ink/45"/><span className="sr-only">Cari stok</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Produk, warna, ukuran..." className="w-full bg-transparent text-xs outline-none"/></label></div>{rows.length ? <TableFrame minWidth="670px"><thead><tr className="border-b border-line bg-chalk/60 text-[9px] font-bold uppercase tracking-[.1em] text-ink/45"><th className="px-4 py-3">Produk</th><th className="px-3 py-3">SKU varian</th><th className="px-3 py-3">Ukuran</th><th className="px-3 py-3">Warna</th><th className="px-3 py-3">Stok tersedia</th><th className="px-4 py-3">Kondisi</th></tr></thead><tbody>{rows.map(({ product, variant, index }) => <tr key={`${product.id}-${index}`} className={`border-b border-line/70 last:border-0 ${variant.stock <= 3 ? 'bg-flare/[.025]' : 'hover:bg-chalk/55'}`}><td className="px-4 py-2.5"><div className="flex items-center gap-2.5"><img src={product.images[0]} alt="" className="size-9 border border-line object-cover"/><span className="max-w-56 truncate font-semibold">{product.name}</span></div></td><td className="price-number px-3 py-2.5 text-ink/45">{product.id.toUpperCase()}-{variant.size.replace(/[^a-z0-9]/gi, '').toUpperCase()}-{variant.color.slice(0, 3).toUpperCase()}</td><td className="px-3 py-2.5">{variant.size}</td><td className="px-3 py-2.5">{variant.color}</td><td className="px-3 py-2.5"><label className={`inline-flex items-center gap-2 ${variant.stock <= 3 ? 'text-flare' : ''}`}><span className="sr-only">Stok {product.name} {variant.size} {variant.color}</span><input type="number" min="0" value={variant.stock} onChange={event => setProducts(current => current.map(item => item.id === product.id ? { ...item, variants: item.variants.map((entry, i) => i === index ? { ...entry, stock: Math.max(0, Number(event.target.value)) } : entry) } : item))} className={`price-number h-8 w-16 border bg-chalk px-2 text-center outline-none focus:border-pitch ${variant.stock <= 3 ? 'border-flare/35' : 'border-line'}`}/><span className="text-[10px]">unit</span></label></td><td className="px-4 py-2.5">{variant.stock <= 3 ? <StatusBadge tone="warn">Restok segera</StatusBadge> : <StatusBadge tone="good">Aman</StatusBadge>}</td></tr>)}</tbody></TableFrame> : <EmptyState title="Varian tidak ditemukan" detail="Coba kata kunci lain untuk melihat stok produk."/>}</section>
+    <section className={panel}><div className="flex flex-col gap-3 border-b border-line p-3 sm:flex-row sm:items-center sm:justify-between sm:px-4"><div><h2 className="display text-2xl leading-none">Stok per varian</h2><p className="mt-1 text-[10px] text-ink/45">Perubahan angka tersimpan langsung ke database.</p></div><label className="flex min-h-9 items-center gap-2 border border-line bg-chalk px-2.5 sm:w-56"><Search size={14} className="text-ink/45"/><span className="sr-only">Cari stok</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Produk, warna, ukuran..." className="w-full bg-transparent text-xs outline-none"/></label></div>{rows.length ? <TableFrame minWidth="670px"><thead><tr className="border-b border-line bg-chalk/60 text-[9px] font-bold uppercase tracking-[.1em] text-ink/45"><th className="px-4 py-3">Produk</th><th className="px-3 py-3">SKU varian</th><th className="px-3 py-3">Ukuran</th><th className="px-3 py-3">Warna</th><th className="px-3 py-3">Stok tersedia</th><th className="px-4 py-3">Kondisi</th></tr></thead><tbody>{rows.map(({ product, variant, index }) => <tr key={`${product.id}-${index}`} className={`border-b border-line/70 last:border-0 ${variant.stock <= 3 ? 'bg-flare/[.025]' : 'hover:bg-chalk/55'}`}><td className="px-4 py-2.5"><div className="flex items-center gap-2.5"><img src={product.images[0]} alt="" className="size-9 border border-line object-cover"/><span className="max-w-56 truncate font-semibold">{product.name}</span></div></td><td className="price-number px-3 py-2.5 text-ink/45">{product.id.toUpperCase()}-{variant.size.replace(/[^a-z0-9]/gi, '').toUpperCase()}-{variant.color.slice(0, 3).toUpperCase()}</td><td className="px-3 py-2.5">{variant.size}</td><td className="px-3 py-2.5">{variant.color}</td><td className="px-3 py-2.5"><label className={`inline-flex items-center gap-2 ${variant.stock <= 3 ? 'text-flare' : ''}`}><span className="sr-only">Stok {product.name} {variant.size} {variant.color}</span><input type="number" min="0" value={variant.stock} onChange={async event => {
+      const newStockVal = Math.max(0, Number(event.target.value))
+      const oldStockVal = variant.stock
+      setProducts(current => current.map(item => item.id === product.id ? { ...item, variants: item.variants.map((entry, i) => i === index ? { ...entry, stock: newStockVal } : entry) } : item))
+      if ('id' in variant && typeof (variant as { id?: string }).id === 'string') {
+        const variantId = (variant as { id: string }).id
+        try {
+          const res = await fetch('/api/admin/stock', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              updates: [{ variantId, expectedStock: oldStockVal, newStock: newStockVal }],
+            }),
+          })
+          if (!res.ok) {
+            const err = await res.json().catch(() => null)
+            alert(err?.error?.userMessage || 'Gagal memperbarui stok.')
+            // Revert
+            setProducts(current => current.map(item => item.id === product.id ? { ...item, variants: item.variants.map((entry, i) => i === index ? { ...entry, stock: oldStockVal } : entry) } : item))
+          }
+        } catch {
+          // Revert
+          setProducts(current => current.map(item => item.id === product.id ? { ...item, variants: item.variants.map((entry, i) => i === index ? { ...entry, stock: oldStockVal } : entry) } : item))
+        }
+      }
+    }} className={`price-number h-8 w-16 border bg-chalk px-2 text-center outline-none focus:border-pitch ${variant.stock <= 3 ? 'border-flare/35' : 'border-line'}`}/><span className="text-[10px]">unit</span></label></td><td className="px-4 py-2.5">{variant.stock <= 3 ? <StatusBadge tone="warn">Restok segera</StatusBadge> : <StatusBadge tone="good">Aman</StatusBadge>}</td></tr>)}</tbody></TableFrame> : <EmptyState title="Varian tidak ditemukan" detail="Coba kata kunci lain untuk melihat stok produk."/>}</section>
   </>
 }

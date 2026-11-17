@@ -60,9 +60,24 @@ import {
   createTransitionOrderStatus,
   createListManualRefunds,
   createMarkPaymentRefunded,
+  createListAdminProducts,
+  createCreateAdminProduct,
+  createUpdateAdminProduct,
+  createToggleProductActive,
+  createDeleteAdminProduct,
+  createUpdateVariantStock,
+  createListAdminVouchers,
+  createCreateAdminVoucher,
+  createUpdateAdminVoucher,
+  createToggleVoucherActive,
+  createDeleteAdminVoucher,
+  createCreateProductImageUploadUrl,
   type ListOrdersQuery,
   type TransitionOrderInput,
   type MarkRefundedInput,
+  type AdminProductInput,
+  type VariantStockUpdateItem,
+  type AdminVoucherInput,
 } from '@/modules/admin'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/shared/infra/supabase/types'
@@ -223,6 +238,20 @@ const transitionOrderStatusUseCase = createTransitionOrderStatus(
 const listManualRefundsUseCase = createListManualRefunds(adminRepo)
 const markPaymentRefundedUseCase = createMarkPaymentRefunded(adminRepo, adminRepo)
 
+// Admin Catalog (Products, Stock, Images) & Voucher use cases
+const listAdminProductsUseCase = createListAdminProducts(adminRepo)
+const createAdminProductUseCase = createCreateAdminProduct(adminRepo, adminRepo)
+const updateAdminProductUseCase = createUpdateAdminProduct(adminRepo, adminRepo)
+const toggleProductActiveUseCase = createToggleProductActive(adminRepo, adminRepo)
+const deleteAdminProductUseCase = createDeleteAdminProduct(adminRepo, adminRepo)
+const updateVariantStockUseCase = createUpdateVariantStock(adminRepo, adminRepo)
+const listAdminVouchersUseCase = createListAdminVouchers(adminRepo)
+const createAdminVoucherUseCase = createCreateAdminVoucher(adminRepo, adminRepo)
+const updateAdminVoucherUseCase = createUpdateAdminVoucher(adminRepo, adminRepo)
+const toggleVoucherActiveUseCase = createToggleVoucherActive(adminRepo, adminRepo)
+const deleteAdminVoucherUseCase = createDeleteAdminVoucher(adminRepo, adminRepo)
+const createProductImageUploadUrlUseCase = createCreateProductImageUploadUrl(adminRepo)
+
 export const container = {
   catalog: {
     listProducts: (criteria?: ProductFilterCriteria) =>
@@ -322,6 +351,109 @@ export const container = {
         ...input,
         actorId: adminUser.id,
       })
+    },
+
+    // Products
+    listProducts: async (
+      client: SupabaseClient<Database>,
+      query?: { search?: string; category?: string }
+    ) => {
+      await requireAdmin(client)
+      return listAdminProductsUseCase(query)
+    },
+    getProduct: async (client: SupabaseClient<Database>, id: string) => {
+      await requireAdmin(client)
+      return adminRepo.getProduct(id)
+    },
+    createProduct: async (
+      client: SupabaseClient<Database>,
+      input: AdminProductInput
+    ) => {
+      const adminUser = await requireAdmin(client)
+      return createAdminProductUseCase(input, adminUser.id)
+    },
+    updateProduct: async (
+      client: SupabaseClient<Database>,
+      input: AdminProductInput & { id: string }
+    ) => {
+      const adminUser = await requireAdmin(client)
+      return updateAdminProductUseCase(input, adminUser.id)
+    },
+    toggleProductActive: async (
+      client: SupabaseClient<Database>,
+      id: string,
+      isActive: boolean
+    ) => {
+      const adminUser = await requireAdmin(client)
+      return toggleProductActiveUseCase(id, isActive, adminUser.id)
+    },
+    deleteProduct: async (client: SupabaseClient<Database>, id: string) => {
+      const adminUser = await requireAdmin(client)
+      return deleteAdminProductUseCase(id, adminUser.id)
+    },
+
+    // Stock
+    updateVariantStock: async (
+      client: SupabaseClient<Database>,
+      updates: VariantStockUpdateItem[]
+    ) => {
+      const adminUser = await requireAdmin(client)
+      return updateVariantStockUseCase(updates, adminUser.id)
+    },
+    listStockRows: async (
+      client: SupabaseClient<Database>,
+      query?: { search?: string }
+    ) => {
+      await requireAdmin(client)
+      return adminRepo.listStockRows(query)
+    },
+
+    // Vouchers
+    listVouchers: async (client: SupabaseClient<Database>) => {
+      await requireAdmin(client)
+      return listAdminVouchersUseCase()
+    },
+    getVoucher: async (client: SupabaseClient<Database>, id: string) => {
+      await requireAdmin(client)
+      return adminRepo.getVoucher(id)
+    },
+    createVoucher: async (
+      client: SupabaseClient<Database>,
+      input: AdminVoucherInput
+    ) => {
+      const adminUser = await requireAdmin(client)
+      return createAdminVoucherUseCase(input, adminUser.id)
+    },
+    updateVoucher: async (
+      client: SupabaseClient<Database>,
+      id: string,
+      input: AdminVoucherInput
+    ) => {
+      const adminUser = await requireAdmin(client)
+      return updateAdminVoucherUseCase(id, input, adminUser.id)
+    },
+    toggleVoucherActive: async (
+      client: SupabaseClient<Database>,
+      id: string,
+      isActive: boolean
+    ) => {
+      const adminUser = await requireAdmin(client)
+      return toggleVoucherActiveUseCase(id, isActive, adminUser.id)
+    },
+    deleteVoucher: async (client: SupabaseClient<Database>, id: string) => {
+      const adminUser = await requireAdmin(client)
+      return deleteAdminVoucherUseCase(id, adminUser.id)
+    },
+
+    // Images & Storage
+    createProductImageUploadUrl: async (
+      client: SupabaseClient<Database>,
+      filename: string,
+      contentType: string,
+      fileSize?: number
+    ) => {
+      await requireAdmin(client)
+      return createProductImageUploadUrlUseCase(filename, contentType, fileSize)
     },
   },
 }

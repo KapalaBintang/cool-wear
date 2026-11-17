@@ -83,6 +83,84 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       })
       .catch(() => {})
 
+    fetch('/api/admin/products')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && Array.isArray(data?.products) && data.products.length > 0) {
+          const mapped: AdminProduct[] = data.products.map(
+            (p: {
+              id: string
+              name: string
+              slug: string
+              categoryName?: string
+              description: string | null
+              material: string | null
+              price: number
+              comparePrice: number | null
+              images: string[]
+              variants: Array<{ id?: string; size: string; color: string; stock: number }>
+              isActive: boolean
+              isNew: boolean
+              isBestSeller: boolean
+            }) => ({
+              id: p.id,
+              name: p.name,
+              slug: p.slug,
+              category: (p.categoryName as AdminProduct['category']) || 'Jersey',
+              description: p.description || '',
+              material: p.material || '',
+              price: p.price,
+              comparePrice: p.comparePrice,
+              images: p.images.length ? p.images : ['https://placehold.co/600x600?text=Produk'],
+              variants: p.variants.map((v) => ({
+                size: v.size,
+                color: v.color,
+                stock: v.stock,
+              })),
+              isActive: p.isActive,
+              isNew: p.isNew,
+              isBestSeller: p.isBestSeller,
+            })
+          )
+          setProducts(mapped)
+        }
+      })
+      .catch(() => {})
+
+    fetch('/api/admin/vouchers')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && Array.isArray(data?.vouchers) && data.vouchers.length > 0) {
+          const mapped: AdminVoucher[] = data.vouchers.map(
+            (v: {
+              id: string
+              code: string
+              type: 'percent' | 'fixed'
+              value: number
+              minPurchase: number
+              startsAt: string | null
+              endsAt: string | null
+              quota: number | null
+              usedCount: number
+              isActive: boolean
+            }) => ({
+              id: v.id,
+              code: v.code,
+              type: v.type === 'percent' ? 'Persen' : 'Nominal',
+              value: v.value,
+              minimum: v.minPurchase,
+              starts: v.startsAt ? v.startsAt.split('T')[0] : '2025-05-19',
+              ends: v.endsAt ? v.endsAt.split('T')[0] : '2025-06-30',
+              quota: v.quota ?? 100,
+              used: v.usedCount,
+              active: v.isActive,
+            })
+          )
+          setVouchers(mapped)
+        }
+      })
+      .catch(() => {})
+
     return () => {
       active = false
     }

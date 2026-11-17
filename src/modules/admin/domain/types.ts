@@ -157,6 +157,201 @@ export type ListOrdersQuery = {
   offset?: number
 }
 
+// ---------------------------------------------------------------------------
+// Product & Catalog Admin Domain Types
+// ---------------------------------------------------------------------------
+
+export const MAX_ACTIVE_PRODUCTS = 30
+
+export type AdminProductVariant = {
+  id?: string
+  size: string
+  color: string
+  stock: number
+  sku?: string | null
+}
+
+export type AdminProductImage = {
+  id?: string
+  url: string
+  sortOrder: number
+}
+
+export type AdminProductItem = {
+  id: string
+  name: string
+  slug: string
+  categoryId: number | null
+  categoryName?: string
+  description: string | null
+  material: string | null
+  price: number
+  comparePrice: number | null
+  weightGram: number
+  isActive: boolean
+  isNew: boolean
+  isBestSeller: boolean
+  images: string[]
+  variants: Array<{
+    id: string
+    size: string
+    color: string
+    stock: number
+    sku: string | null
+  }>
+  totalStock: number
+  createdAt: string
+}
+
+export type AdminProductInput = {
+  id?: string
+  name: string
+  slug?: string
+  categoryId?: number | null
+  category?: string
+  description: string
+  material: string
+  price: number
+  comparePrice?: number | null
+  weightGram?: number
+  isActive?: boolean
+  isNew?: boolean
+  isBestSeller?: boolean
+  images: string[]
+  variants: Array<{
+    id?: string
+    size: string
+    color: string
+    stock: number
+    sku?: string | null
+  }>
+}
+
+export type VariantStockUpdateItem = {
+  variantId: string
+  expectedStock: number
+  newStock: number
+}
+
+export type AdminVariantStockRow = {
+  variantId: string
+  productId: string
+  productName: string
+  productImage: string
+  size: string
+  color: string
+  sku: string | null
+  stock: number
+}
+
+// ---------------------------------------------------------------------------
+// Voucher Admin Domain Types & Rules
+// ---------------------------------------------------------------------------
+
+export type VoucherDiscountType = 'percent' | 'fixed'
+
+export type AdminVoucherItem = {
+  id: string
+  code: string
+  type: VoucherDiscountType
+  typeLabel: 'Persen' | 'Nominal'
+  value: number
+  minPurchase: number
+  maxDiscount: number | null
+  quota: number | null
+  usedCount: number
+  startsAt: string | null
+  endsAt: string | null
+  isActive: boolean
+}
+
+export type AdminVoucherInput = {
+  code: string
+  type: VoucherDiscountType
+  value: number
+  minPurchase: number
+  maxDiscount?: number | null
+  quota?: number | null
+  startsAt?: string | null
+  endsAt?: string | null
+  isActive?: boolean
+}
+
+export function validateVoucherInput(input: AdminVoucherInput): { valid: boolean; message?: string } {
+  const code = input.code.trim().toUpperCase()
+  if (!code || !/^[A-Z0-9_-]+$/.test(code)) {
+    return {
+      valid: false,
+      message: 'Kode voucher hanya boleh berisi huruf kapital, angka, tanda hubung, atau garis bawah.',
+    }
+  }
+
+  if (input.value <= 0) {
+    return { valid: false, message: 'Nilai diskon harus lebih besar dari 0.' }
+  }
+
+  if (input.type === 'percent' && input.value > 100) {
+    return { valid: false, message: 'Diskon persentase tidak boleh lebih dari 100%.' }
+  }
+
+  if (input.type === 'fixed' && input.maxDiscount != null && input.maxDiscount > 0) {
+    return { valid: false, message: 'Maksimum diskon hanya berlaku untuk voucher tipe persentase.' }
+  }
+
+  if (input.minPurchase < 0) {
+    return { valid: false, message: 'Minimum belanja tidak boleh negatif.' }
+  }
+
+  if (input.quota != null && input.quota < 1) {
+    return { valid: false, message: 'Kuota penggunaan minimal 1 atau tidak terbatas.' }
+  }
+
+  if (input.startsAt && input.endsAt) {
+    const start = new Date(input.startsAt).getTime()
+    const end = new Date(input.endsAt).getTime()
+    if (isNaN(start) || isNaN(end) || end < start) {
+      return { valid: false, message: 'Tanggal berakhir voucher tidak boleh sebelum tanggal mulai.' }
+    }
+  }
+
+  return { valid: true }
+}
+
+// ---------------------------------------------------------------------------
+// Image Upload Domain Types & Rules
+// ---------------------------------------------------------------------------
+
+export const ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
+export const MAX_IMAGE_FILE_SIZE_BYTES = 5 * 1024 * 1024 // 5MB
+
+export type SignedUploadUrlResult = {
+  signedUrl: string
+  token: string
+  path: string
+  publicUrl: string
+}
+
+export function validateImageUploadRequest(
+  contentType: string,
+  size?: number
+): { valid: boolean; message?: string } {
+  if (!ALLOWED_IMAGE_MIME_TYPES.includes(contentType as (typeof ALLOWED_IMAGE_MIME_TYPES)[number])) {
+    return {
+      valid: false,
+      message: 'Format gambar tidak didukung. Gunakan format JPG, PNG, atau WebP.',
+    }
+  }
+
+  if (size != null && size > MAX_IMAGE_FILE_SIZE_BYTES) {
+    return {
+      valid: false,
+      message: 'Ukuran file gambar melebihi batas maksimum 5MB.',
+    }
+  }
+
+  return { valid: true }
+}
+
 /**
  * Validates whether an order status transition is allowed by business rules.
  */

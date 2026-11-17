@@ -5,12 +5,19 @@ import { ConflictError, NotFoundError, ValidationError } from '@/shared/errors'
 import type {
   AdminOrderDetail,
   AdminOrderSummary,
+  AdminProductInput,
+  AdminProductItem,
+  AdminVariantStockRow,
+  AdminVoucherInput,
+  AdminVoucherItem,
   DashboardStats,
   ListOrdersQuery,
   ManualRefundItem,
   OrderStatus,
   PaymentStatus,
+  SignedUploadUrlResult,
   TransitionOrderInput,
+  VariantStockUpdateItem,
 } from '../domain/types'
 import { mapOrderStatusLabel } from '../domain/types'
 import type { AdminRepository, AuditLogger } from '../application/ports'
@@ -368,6 +375,544 @@ export class SupabaseAdminRepository implements AdminRepository, AuditLogger {
         'Payment refund already processed or not eligible',
         'Pengembalian dana telah diproses sebelumnya atau data tidak valid.'
       )
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Products & Stock Methods
+  // -------------------------------------------------------------------------
+
+  private async resolveCategoryId(categoryNameOrId?: string | number | null): Promise<number | null> {
+    if (typeof categoryNameOrId === 'number') return categoryNameOrId
+    if (!categoryNameOrId || typeof categoryNameOrId !== 'string') return null
+
+    const { data: category } = await this.supabase
+      .from('categories')
+      .select('id')
+      .ilike('name', categoryNameOrId.trim())
+      .maybeSingle()
+
+    return category?.id ?? null
+  }
+
+  async countActiveProducts(): Promise<number> {
+    const { count, error } = await this.supabase
+      .from('products')
+      .select('*', { count: 'exact', head: true })
+      .eq('is_active', true)
+
+    if (error) {
+      throw new Error(`Failed to count active products: ${error.message}`)
+    }
+
+    return count ?? 0
+  }
+
+  async listProducts(query?: { search?: string; category?: string }): Promise<AdminProductItem[]> {
+    let q = this.supabase
+      .from('products')
+      .select(
+        `
+        id,
+        name,
+        slug,
+        category_id,
+        description,
+        material,
+        price,
+        compare_price,
+        weight_gram,
+        is_active,
+        is_new,
+        is_best_seller,
+        created_at,
+        categories ( id, name ),
+        product_images ( id, url, sort_order ),
+        product_variants ( id, size, color, stock, sku )
+      `
+      )
+      .order('created_at', { ascending: false })
+
+    if (query?.search?.trim()) {
+      q = q.ilike('name', `%${query.search.trim()}%`)
+    }
+
+    const { data, error } = await q
+
+    if (error) {
+      throw new Error(`Failed to list products: ${error.message}`)
+    }
+
+    const items = (data ?? []).map((row) => {
+      const cat = row.categories as unknown as { id: number; name: string } | null
+      const rawImages = (row.product_images as unknown as Array<{ id: string; url: string; sort_order: number }>) ?? []
+      const rawVariants = (row.product_variants as unknown as Array<{ id: string; size: string; color: string; stock: number; sku: string | null }>) ?? []
+
+      const sortedImages = rawImages
+        .sort((a, b) => a.sort_order - b.sort_order)
+        .map((img) => img.url)
+
+      const variants = rawVariants.map((v) => ({
+        id: v.id,
+        size: v.size,
+        color: v.color,
+        stock: v.stock,
+        sku: v.sku,
+      }))
+
+      const totalStock = variants.reduce((sum, v) => sum + v.stock, 0)
+
+      return {
+        id: row.id,
+        name: row.name,
+        slug: row.slug,
+        categoryId: row.category_id,
+        categoryName: cat?.name ?? 'Jersey',
+        description: row.description,
+        material: row.material,
+        price: row.price,
+        comparePrice: row.compare_price,
+        weightGram: row.weight_gram,
+        isActive: row.is_active,
+        isNew: row.is_new,
+        isBestSeller: row.is_best_seller,
+        images: sortedImages,
+        variants,
+        totalStock,
+        createdAt: row.created_at,
+      }
+    })
+
+    if (query?.category?.trim() && query.category !== 'Semua kategori') {
+      return items.filter((p) => p.categoryName.toLowerCase() === query.category!.toLowerCase())
+    }
+
+    return items
+  }
+
+  async getProduct(id: string): Promise<AdminProductItem | null> {
+    const { data: row, error } = await this.supabase
+      .from('products')
+      .select(
+        `
+        id,
+        name,
+        slug,
+        category_id,
+        description,
+        material,
+        price,
+        compare_price,
+        weight_gram,
+        is_active,
+        is_new,
+        is_best_seller,
+        created_at,
+        categories ( id, name ),
+        product_images ( id, url, sort_order ),
+        product_variants ( id, size, color, stock, sku )
+      `
+      )
+      .eq('id', id)
+      .maybeSingle()
+
+    if (error) {
+      throw new Error(`Failed to get product: ${error.message}`)
+    }
+
+    if (!row) return null
+
+    const cat = row.categories as unknown as { id: number; name: string } | null
+    const rawImages = (row.product_images as unknown as Array<{ id: string; url: string; sort_order: number }>) ?? []
+    const rawVariants = (row.product_variants as unknown as Array<{ id: string; size: string; color: string; stock: number; sku: string | null }>) ?? []
+
+    const sortedImages = rawImages
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map((img) => img.url)
+
+    const variants = rawVariants.map((v) => ({
+      id: v.id,
+      size: v.size,
+      color: v.color,
+      stock: v.stock,
+      sku: v.sku,
+    }))
+
+    const totalStock = variants.reduce((sum, v) => sum + v.stock, 0)
+
+    return {
+      id: row.id,
+      name: row.name,
+      slug: row.slug,
+      categoryId: row.category_id,
+      categoryName: cat?.name ?? 'Jersey',
+      description: row.description,
+      material: row.material,
+      price: row.price,
+      comparePrice: row.compare_price,
+      weightGram: row.weight_gram,
+      isActive: row.is_active,
+      isNew: row.is_new,
+      isBestSeller: row.is_best_seller,
+      images: sortedImages,
+      variants,
+      totalStock,
+      createdAt: row.created_at,
+    }
+  }
+
+  async createProduct(input: AdminProductInput): Promise<{ id: string }> {
+    const categoryId = await this.resolveCategoryId(input.categoryId ?? input.category)
+
+    const payload = {
+      name: input.name,
+      slug: input.slug,
+      categoryId,
+      description: input.description,
+      material: input.material,
+      price: input.price,
+      comparePrice: input.comparePrice,
+      weightGram: input.weightGram ?? 250,
+      isActive: input.isActive ?? true,
+      isNew: input.isNew ?? false,
+      isBestSeller: input.isBestSeller ?? false,
+      images: (input.images ?? []).map((url, sortOrder) => ({ url, sortOrder })),
+      variants: (input.variants ?? []).map((v) => ({
+        size: v.size,
+        color: v.color,
+        stock: v.stock,
+        sku: v.sku ?? null,
+      })),
+    }
+
+    const { data, error } = await this.supabase.rpc('admin_create_product', {
+      p_product: payload as unknown as Json,
+    })
+
+    if (error) {
+      if (error.code === 'P0001') {
+        throw new ConflictError(error.message, error.message)
+      }
+      throw new Error(`Failed to create product: ${error.message}`)
+    }
+
+    return { id: data }
+  }
+
+  async updateProduct(input: AdminProductInput & { id: string }): Promise<{ id: string }> {
+    const categoryId = await this.resolveCategoryId(input.categoryId ?? input.category)
+
+    const payload = {
+      id: input.id,
+      name: input.name,
+      slug: input.slug,
+      categoryId,
+      description: input.description,
+      material: input.material,
+      price: input.price,
+      comparePrice: input.comparePrice,
+      weightGram: input.weightGram,
+      isActive: input.isActive,
+      isNew: input.isNew,
+      isBestSeller: input.isBestSeller,
+      images: (input.images ?? []).map((url, sortOrder) => ({ url, sortOrder })),
+      variants: (input.variants ?? []).map((v) => ({
+        id: v.id,
+        size: v.size,
+        color: v.color,
+        stock: v.stock,
+        sku: v.sku ?? null,
+      })),
+    }
+
+    const { data, error } = await this.supabase.rpc('admin_update_product', {
+      p_product: payload as unknown as Json,
+    })
+
+    if (error) {
+      if (error.code === 'P0001') {
+        throw new ConflictError(error.message, error.message)
+      }
+      if (error.code === 'P0003') {
+        throw new NotFoundError(error.message)
+      }
+      throw new Error(`Failed to update product: ${error.message}`)
+    }
+
+    return { id: data }
+  }
+
+  async toggleProductActive(id: string, isActive: boolean): Promise<{ id: string; isActive: boolean }> {
+    const { data, error } = await this.supabase.rpc('admin_update_product', {
+      p_product: { id, isActive } as unknown as Json,
+    })
+
+    if (error) {
+      if (error.code === 'P0001') {
+        throw new ConflictError(error.message, error.message)
+      }
+      if (error.code === 'P0003') {
+        throw new NotFoundError(error.message)
+      }
+      throw new Error(`Failed to toggle product status: ${error.message}`)
+    }
+
+    return { id: data, isActive }
+  }
+
+  async deleteProduct(id: string): Promise<{ id: string; action: 'archived' | 'deleted' }> {
+    const { data, error } = await this.supabase.rpc('admin_delete_product', {
+      p_product_id: id,
+    })
+
+    if (error) {
+      throw new Error(`Failed to delete product: ${error.message}`)
+    }
+
+    const res = data as unknown as { action: 'archived' | 'deleted'; id: string }
+    return { id: res.id, action: res.action }
+  }
+
+  async updateVariantStock(updates: VariantStockUpdateItem[]): Promise<void> {
+    const { error } = await this.supabase.rpc('admin_update_variant_stock', {
+      p_updates: updates as unknown as Json,
+    })
+
+    if (error) {
+      if (error.code === 'P0002') {
+        throw new ConflictError(
+          'Stok telah diperbarui oleh sesi lain. Silakan muat ulang halaman.',
+          error.message
+        )
+      }
+      throw new Error(`Failed to update variant stock: ${error.message}`)
+    }
+  }
+
+  async listStockRows(query?: { search?: string }): Promise<AdminVariantStockRow[]> {
+    const { data, error } = await this.supabase
+      .from('product_variants')
+      .select(
+        `
+        id,
+        size,
+        color,
+        stock,
+        sku,
+        product_id,
+        products ( id, name, product_images ( url, sort_order ) )
+      `
+      )
+      .order('product_id', { ascending: true })
+
+    if (error) {
+      throw new Error(`Failed to list stock rows: ${error.message}`)
+    }
+
+    const rows: AdminVariantStockRow[] = (data ?? []).map((v) => {
+      const prod = v.products as unknown as {
+        id: string
+        name: string
+        product_images: Array<{ url: string; sort_order: number }> | null
+      } | null
+
+      const images = (prod?.product_images ?? []).sort((a, b) => a.sort_order - b.sort_order)
+
+      return {
+        variantId: v.id,
+        productId: prod?.id ?? v.product_id,
+        productName: prod?.name ?? 'Produk',
+        productImage: images[0]?.url ?? '/placeholder.png',
+        size: v.size,
+        color: v.color,
+        sku: v.sku,
+        stock: v.stock,
+      }
+    })
+
+    if (query?.search?.trim()) {
+      const s = query.search.trim().toLowerCase()
+      return rows.filter(
+        (r) =>
+          r.productName.toLowerCase().includes(s) ||
+          r.size.toLowerCase().includes(s) ||
+          r.color.toLowerCase().includes(s) ||
+          (r.sku && r.sku.toLowerCase().includes(s))
+      )
+    }
+
+    return rows
+  }
+
+  // -------------------------------------------------------------------------
+  // Vouchers Methods
+  // -------------------------------------------------------------------------
+
+  async listVouchers(): Promise<AdminVoucherItem[]> {
+    const { data, error } = await this.supabase
+      .from('vouchers')
+      .select('*')
+      .order('is_active', { ascending: false })
+      .order('code', { ascending: true })
+
+    if (error) {
+      throw new Error(`Failed to list vouchers: ${error.message}`)
+    }
+
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      code: row.code,
+      type: row.type,
+      typeLabel: row.type === 'percent' ? 'Persen' : 'Nominal',
+      value: row.value,
+      minPurchase: row.min_purchase,
+      maxDiscount: row.max_discount,
+      quota: row.quota,
+      usedCount: row.used_count,
+      startsAt: row.starts_at,
+      endsAt: row.ends_at,
+      isActive: row.is_active,
+    }))
+  }
+
+  async getVoucher(id: string): Promise<AdminVoucherItem | null> {
+    const { data: row, error } = await this.supabase
+      .from('vouchers')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle()
+
+    if (error) {
+      throw new Error(`Failed to get voucher: ${error.message}`)
+    }
+
+    if (!row) return null
+
+    return {
+      id: row.id,
+      code: row.code,
+      type: row.type,
+      typeLabel: row.type === 'percent' ? 'Persen' : 'Nominal',
+      value: row.value,
+      minPurchase: row.min_purchase,
+      maxDiscount: row.max_discount,
+      quota: row.quota,
+      usedCount: row.used_count,
+      startsAt: row.starts_at,
+      endsAt: row.ends_at,
+      isActive: row.is_active,
+    }
+  }
+
+  async createVoucher(input: AdminVoucherInput): Promise<{ id: string }> {
+    const { data, error } = await this.supabase
+      .from('vouchers')
+      .insert({
+        code: input.code.trim().toUpperCase(),
+        type: input.type,
+        value: input.value,
+        min_purchase: input.minPurchase,
+        max_discount: input.type === 'percent' ? input.maxDiscount ?? null : null,
+        quota: input.quota ?? null,
+        starts_at: input.startsAt ? new Date(input.startsAt).toISOString() : null,
+        ends_at: input.endsAt ? new Date(input.endsAt).toISOString() : null,
+        is_active: input.isActive ?? true,
+      })
+      .select('id')
+      .single()
+
+    if (error) {
+      if (error.code === '23505') {
+        throw new ConflictError('Kode voucher sudah digunakan. Gunakan kode lain.')
+      }
+      throw new Error(`Failed to create voucher: ${error.message}`)
+    }
+
+    return { id: data.id }
+  }
+
+  async updateVoucher(id: string, input: Partial<AdminVoucherInput>): Promise<{ id: string }> {
+    const updatePayload: Database['public']['Tables']['vouchers']['Update'] = {}
+
+    if (input.code != null) updatePayload.code = input.code.trim().toUpperCase()
+    if (input.type != null) updatePayload.type = input.type
+    if (input.value != null) updatePayload.value = input.value
+    if (input.minPurchase != null) updatePayload.min_purchase = input.minPurchase
+    if (input.maxDiscount !== undefined) {
+      updatePayload.max_discount = input.type === 'percent' ? input.maxDiscount : null
+    }
+    if (input.quota !== undefined) updatePayload.quota = input.quota
+    if (input.startsAt !== undefined) {
+      updatePayload.starts_at = input.startsAt ? new Date(input.startsAt).toISOString() : null
+    }
+    if (input.endsAt !== undefined) {
+      updatePayload.ends_at = input.endsAt ? new Date(input.endsAt).toISOString() : null
+    }
+    if (input.isActive !== undefined) updatePayload.is_active = input.isActive
+
+    const { error } = await this.supabase.from('vouchers').update(updatePayload).eq('id', id)
+
+    if (error) {
+      if (error.code === '23505') {
+        throw new ConflictError('Kode voucher sudah digunakan. Gunakan kode lain.')
+      }
+      throw new Error(`Failed to update voucher: ${error.message}`)
+    }
+
+    return { id }
+  }
+
+  async toggleVoucherActive(id: string, isActive: boolean): Promise<{ id: string; isActive: boolean }> {
+    const { error } = await this.supabase.from('vouchers').update({ is_active: isActive }).eq('id', id)
+
+    if (error) {
+      throw new Error(`Failed to toggle voucher active status: ${error.message}`)
+    }
+
+    return { id, isActive }
+  }
+
+  async deleteVoucher(id: string): Promise<{ id: string; action: 'deactivated' | 'deleted' }> {
+    const { data, error } = await this.supabase.rpc('admin_delete_voucher', {
+      p_voucher_id: id,
+    })
+
+    if (error) {
+      if (error.code === 'P0003') {
+        throw new NotFoundError(error.message)
+      }
+      throw new Error(`Failed to delete voucher: ${error.message}`)
+    }
+
+    const res = data as unknown as { action: 'deactivated' | 'deleted'; id: string }
+    return { id: res.id, action: res.action }
+  }
+
+  // -------------------------------------------------------------------------
+  // Storage Methods
+  // -------------------------------------------------------------------------
+
+  async createProductImageUploadUrl(filename: string, contentType: string): Promise<SignedUploadUrlResult> {
+    const ext = filename.split('.').pop()?.toLowerCase() || 'webp'
+    const path = `${crypto.randomUUID()}.${ext}`
+
+    const { data, error } = await this.supabase.storage
+      .from('product-images')
+      .createSignedUploadUrl(path)
+
+    if (error) {
+      throw new Error(`Failed to create signed upload URL: ${error.message}`)
+    }
+
+    const {
+      data: { publicUrl },
+    } = this.supabase.storage.from('product-images').getPublicUrl(path)
+
+    return {
+      signedUrl: data.signedUrl,
+      token: data.token,
+      path: data.path,
+      publicUrl,
     }
   }
 

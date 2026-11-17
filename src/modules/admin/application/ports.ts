@@ -1,10 +1,17 @@
 import type {
   AdminOrderDetail,
   AdminOrderSummary,
+  AdminProductInput,
+  AdminProductItem,
+  AdminVariantStockRow,
+  AdminVoucherInput,
+  AdminVoucherItem,
   DashboardStats,
   ListOrdersQuery,
   ManualRefundItem,
+  SignedUploadUrlResult,
   TransitionOrderInput,
+  VariantStockUpdateItem,
 } from '../domain/types'
 
 export interface AdminRepository {
@@ -15,6 +22,28 @@ export interface AdminRepository {
   transitionOrderStatus(input: TransitionOrderInput): Promise<AdminOrderDetail>
   listManualRefunds(): Promise<ManualRefundItem[]>
   markPaymentRefunded(input: { paymentId: string; note: string; actorId: string }): Promise<void>
+
+  // Products & Stock
+  listProducts(query?: { search?: string; category?: string }): Promise<AdminProductItem[]>
+  getProduct(id: string): Promise<AdminProductItem | null>
+  createProduct(input: AdminProductInput): Promise<{ id: string }>
+  updateProduct(input: AdminProductInput & { id: string }): Promise<{ id: string }>
+  toggleProductActive(id: string, isActive: boolean): Promise<{ id: string; isActive: boolean }>
+  deleteProduct(id: string): Promise<{ id: string; action: 'archived' | 'deleted' }>
+  countActiveProducts(): Promise<number>
+  updateVariantStock(updates: VariantStockUpdateItem[]): Promise<void>
+  listStockRows(query?: { search?: string }): Promise<AdminVariantStockRow[]>
+
+  // Vouchers
+  listVouchers(): Promise<AdminVoucherItem[]>
+  getVoucher(id: string): Promise<AdminVoucherItem | null>
+  createVoucher(input: AdminVoucherInput): Promise<{ id: string }>
+  updateVoucher(id: string, input: Partial<AdminVoucherInput>): Promise<{ id: string }>
+  toggleVoucherActive(id: string, isActive: boolean): Promise<{ id: string; isActive: boolean }>
+  deleteVoucher(id: string): Promise<{ id: string; action: 'deactivated' | 'deleted' }>
+
+  // Storage
+  createProductImageUploadUrl(filename: string, contentType: string): Promise<SignedUploadUrlResult>
 }
 
 export interface OrderPaymentCanceller {
