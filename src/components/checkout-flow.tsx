@@ -186,8 +186,51 @@ export function CheckoutFlow() {
     }
   }, [quotes, selectedCourierKey, setValue])
 
+  // 4. Voucher preview in checkout (retrieved strictly from sessionStorage)
+  const [appliedVoucher, setAppliedVoucher] = useState<{ code: string; discount: number } | null>(null)
+
+  useEffect(() => {
+    let storedCode: string | null = null
+    try {
+      storedCode = window.sessionStorage.getItem('jpsco-applied-voucher')
+    } catch {}
+
+    if (!storedCode || items.length === 0) {
+      setAppliedVoucher(null)
+      return
+    }
+
+    const payload = items.map((it) => ({ variantId: it.variantId, quantity: it.quantity }))
+    const controller = new AbortController()
+
+    fetch('/api/vouchers/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: storedCode, items: payload }),
+      signal: controller.signal,
+    })
+      .then((res) => res.json())
+      .then((json) => {
+        if (json?.data?.code && typeof json?.data?.discount === 'number') {
+          setAppliedVoucher({ code: json.data.code, discount: json.data.discount })
+        } else {
+          setAppliedVoucher(null)
+          try {
+            window.sessionStorage.removeItem('jpsco-applied-voucher')
+          } catch {}
+        }
+      })
+      .catch((err) => {
+        if (err?.name === 'AbortError') return
+        // Transient network or rate limit: preserve last known discount
+      })
+
+    return () => controller.abort()
+  }, [cartSignature, items])
+
   const selectedQuote = quotes?.find((quote) => `${quote.courier}:${quote.service}` === selectedCourierKey)
-  const total = subtotal + (selectedQuote?.cost ?? 0)
+  const voucherDiscount = appliedVoucher ? Math.min(appliedVoucher.discount, subtotal) : 0
+  const total = Math.max(0, subtotal - voucherDiscount + (selectedQuote?.cost ?? 0))
 
   // Derive active payment choice
   const selectedChoice = useMemo<PaymentChoice | null>(() => {
@@ -219,12 +262,7 @@ export function CheckoutFlow() {
     setSubmitError('')
 
     try {
-      let appliedVoucher: string | undefined = undefined
-      try {
-        appliedVoucher = window.sessionStorage.getItem('jpsco-applied-voucher') || undefined
-      } catch {
-        // Ignore
-      }
+      const voucherCodeToSend = appliedVoucher?.code || undefined
 
       const res = await fetch('/api/checkout', {
         method: 'POST',
@@ -251,14 +289,33 @@ export function CheckoutFlow() {
             courier: selectedQuote.courier,
             service: selectedQuote.service,
           },
-          voucherCode: appliedVoucher,
+          voucherCode: voucherCodeToSend,
           paymentChoice: selectedChoice,
         }),
       })
 
-      const json = await res.json()
+      const json = await res.json().catch(() => null)
       if (!res.ok) {
-        throw new Error(json?.error?.message || 'Gagal memproses pesanan.')
+        const errorMsg = json?.error?.message || 'Gagal memproses pesanan.'
+        const isVoucherError =
+          json?.error?.code === 'VOUCHER_INVALID' ||
+          json?.error?.code === 'VOUCHER_EXPIRED' ||
+          json?.error?.code === 'VOUCHER_MIN_PURCHASE' ||
+          json?.error?.code === 'VOUCHER_QUOTA_EXCEEDED' ||
+          /voucher/i.test(errorMsg)
+
+        if (isVoucherError) {
+          // Requirement 3: If create_order rejects the voucher at submit, show the message, clear the voucher, keep the form, and let the buyer submit again.
+          setAppliedVoucher(null)
+          try {
+            window.sessionStorage.removeItem('jpsco-applied-voucher')
+          } catch {}
+          idempotencyKeyRef.current = crypto.randomUUID()
+          setSubmitError(`${errorMsg} Voucher telah dihapus dari pesanan. Silakan periksa kembali dan tekan 'Bayar Sekarang' untuk melanjutkan.`)
+          return
+        }
+
+        throw new Error(errorMsg)
       }
 
       const checkoutResult = json.data
@@ -627,6 +684,7 @@ export function CheckoutFlow() {
                   <div className="flex items-start justify-between gap-4 text-sm">
                     <span className="text-ink/60">
                       {items.reduce((sum, item) => sum + item.quantity, 0)} item · {selectedQuote ? `${selectedQuote.courierName} (${selectedQuote.service})` : 'Pilih pengiriman'} · {selectedChoice ? (selectedChoice.type === 'qris' ? 'QRIS' : `VA ${selectedChoice.channelCode.toUpperCase()}`) : 'Pilih pembayaran'}
+                      {appliedVoucher && voucherDiscount > 0 ? ` · Diskon (${appliedVoucher.code})` : ''}
                     </span>
                     <span className="price-number font-semibold">{formatRupiah(total)}</span>
                   </div>
@@ -661,7 +719,13 @@ export function CheckoutFlow() {
             </form>
 
             <aside className="sticky top-5 hidden border border-line bg-surface p-5 lg:block">
-              <Summary items={items} subtotal={subtotal} shipping={selectedQuote} total={total} />
+              <Summary
+                items={items}
+                subtotal={subtotal}
+                voucher={appliedVoucher && voucherDiscount > 0 ? { code: appliedVoucher.code, discount: voucherDiscount } : null}
+                shipping={selectedQuote}
+                total={total}
+              />
             </aside>
 
             <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface p-3 shadow-[0_-8px_24px_rgba(18,18,18,.08)] lg:hidden">
@@ -681,7 +745,13 @@ export function CheckoutFlow() {
               </button>
               {summaryOpen && (
                 <div className="mt-3 border-t border-line pt-3">
-                  <Summary items={items} subtotal={subtotal} shipping={selectedQuote} total={total} />
+                  <Summary
+                    items={items}
+                    subtotal={subtotal}
+                    voucher={appliedVoucher && voucherDiscount > 0 ? { code: appliedVoucher.code, discount: voucherDiscount } : null}
+                    shipping={selectedQuote}
+                    total={total}
+                  />
                 </div>
               )}
             </div>
@@ -695,11 +765,13 @@ export function CheckoutFlow() {
 function Summary({
   items,
   subtotal,
+  voucher,
   shipping,
   total,
 }: {
   items: ReturnType<typeof useCart>['items']
   subtotal: number
+  voucher?: { code: string; discount: number } | null
   shipping?: ShippingOption
   total: number
 }) {
@@ -732,6 +804,12 @@ function Summary({
           <span className="text-ink/60">Subtotal produk</span>
           <span className="price-number font-medium">{formatRupiah(subtotal)}</span>
         </div>
+        {voucher && voucher.discount > 0 && (
+          <div className="flex justify-between text-pitch">
+            <span>Diskon voucher ({voucher.code})</span>
+            <span className="price-number font-medium">−{formatRupiah(voucher.discount)}</span>
+          </div>
+        )}
         <div className="flex justify-between">
           <span className="text-ink/60">Ongkos kirim</span>
           <span className="price-number font-medium">

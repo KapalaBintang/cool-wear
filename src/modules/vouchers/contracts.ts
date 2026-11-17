@@ -4,12 +4,6 @@ export type {
   VoucherPreviewResult,
 } from './domain/types'
 
-export {
-  calculateVoucherDiscount,
-  type CalculateVoucherResult,
-  type VoucherDiscountError,
-} from './domain/voucher-rules'
-
 export type {
   VoucherRepository,
   CartSubtotalCalculator,

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, ShoppingBag, Trash2, X } from 'lucide-react'
 import { useCart } from '@/components/cart-context'
 import { Footer, Header, QuantityStepper } from '@/components/storefront'
@@ -8,18 +8,46 @@ import { formatRupiah } from '@/shared/lib/money'
 
 type Voucher = { code: string; discount: number }
 
+class VoucherApiError extends Error {
+  readonly status: number
+  readonly isRateLimit: boolean
+  readonly isNetworkError: boolean
+
+  constructor(message: string, status: number, isNetworkError = false) {
+    super(message)
+    this.name = 'VoucherApiError'
+    this.status = status
+    this.isRateLimit = status === 429
+    this.isNetworkError = isNetworkError
+  }
+}
+
 async function previewVoucherApi(
   code: string,
   items: Array<{ variantId: string; quantity: number }>,
+  signal?: AbortSignal,
 ) {
-  const res = await fetch('/api/vouchers/preview', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code, items }),
-  })
-  const json = await res.json()
+  let res: Response
+  try {
+    res = await fetch('/api/vouchers/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, items }),
+      signal,
+    })
+  } catch (err: unknown) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw err
+    }
+    throw new VoucherApiError('Gagal menghubungi server.', 0, true)
+  }
+
+  const json = await res.json().catch(() => null)
   if (!res.ok) {
-    throw new Error(json?.error?.message || 'Kode voucher tidak valid atau sudah tidak berlaku.')
+    throw new VoucherApiError(
+      json?.error?.message || 'Kode voucher tidak valid atau sudah tidak berlaku.',
+      res.status,
+    )
   }
   return json.data as {
     code: string
@@ -27,6 +55,166 @@ async function previewVoucherApi(
     subtotal: number
     total: number
     minPurchase: number
+  }
+}
+
+function useCartVoucher(items: ReturnType<typeof useCart>['items']) {
+  const [voucherInput, setVoucherInput] = useState('')
+  const [voucher, setVoucher] = useState<Voucher | null>(() => {
+    if (typeof window === 'undefined') return null
+    try {
+      const stored = window.sessionStorage.getItem('jpsco-applied-voucher')
+      if (stored) return { code: stored, discount: 0 }
+    } catch {}
+    return null
+  })
+  const [message, setMessage] = useState<{ text: string; success: boolean; isWarning?: boolean } | null>(null)
+  const [isApplying, setIsApplying] = useState(false)
+
+  const sequenceTokenRef = useRef(0)
+  const abortControllerRef = useRef<AbortController | null>(null)
+  const lastGoodVoucherRef = useRef<Voucher | null>(null)
+
+  useEffect(() => {
+    lastGoodVoucherRef.current = voucher
+  }, [voucher])
+
+  const saveToStorage = (code: string) => {
+    try {
+      window.sessionStorage.setItem('jpsco-applied-voucher', code)
+    } catch {}
+  }
+
+  const removeFromStorage = () => {
+    try {
+      window.sessionStorage.removeItem('jpsco-applied-voucher')
+    } catch {}
+  }
+
+  const applyVoucher = async () => {
+    const normalized = voucherInput.trim().toUpperCase()
+    if (!normalized) {
+      setMessage({ text: 'Masukkan kode voucher terlebih dahulu.', success: false })
+      return
+    }
+
+    if (items.length === 0) {
+      setMessage({ text: 'Keranjang belanja masih kosong.', success: false })
+      return
+    }
+
+    abortControllerRef.current?.abort()
+    const abortController = new AbortController()
+    abortControllerRef.current = abortController
+    const seq = ++sequenceTokenRef.current
+
+    setIsApplying(true)
+    try {
+      const payload = items.map((it) => ({ variantId: it.variantId, quantity: it.quantity }))
+      const result = await previewVoucherApi(normalized, payload, abortController.signal)
+
+      if (seq !== sequenceTokenRef.current) return
+
+      setVoucher({ code: result.code, discount: result.discount })
+      setMessage({ text: `Voucher ${result.code} berhasil digunakan.`, success: true })
+      saveToStorage(result.code)
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'AbortError') return
+      if (seq !== sequenceTokenRef.current) return
+
+      if (err instanceof VoucherApiError && (err.isRateLimit || err.isNetworkError)) {
+        if (lastGoodVoucherRef.current) {
+          setMessage({
+            text: 'Diskon dihitung ulang saat checkout.',
+            success: false,
+            isWarning: true,
+          })
+          return
+        }
+      }
+
+      setVoucher(null)
+      removeFromStorage()
+      setMessage({
+        text: err instanceof Error ? err.message : 'Kode voucher tidak valid atau sudah tidak berlaku.',
+        success: false,
+      })
+    } finally {
+      if (seq === sequenceTokenRef.current) {
+        setIsApplying(false)
+      }
+    }
+  }
+
+  const activeVoucherCode = voucher?.code
+  useEffect(() => {
+    if (!activeVoucherCode) return
+
+    if (items.length === 0) {
+      setVoucher(null)
+      removeFromStorage()
+      setMessage(null)
+      return
+    }
+
+    abortControllerRef.current?.abort()
+    const abortController = new AbortController()
+    abortControllerRef.current = abortController
+
+    // Debounce preview calls about 500ms
+    const timer = setTimeout(async () => {
+      const seq = ++sequenceTokenRef.current
+      try {
+        const payload = items.map((it) => ({ variantId: it.variantId, quantity: it.quantity }))
+        const result = await previewVoucherApi(activeVoucherCode, payload, abortController.signal)
+
+        if (seq !== sequenceTokenRef.current) return
+
+        setVoucher({ code: result.code, discount: result.discount })
+        setMessage(null)
+        saveToStorage(result.code)
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === 'AbortError') return
+        if (seq !== sequenceTokenRef.current) return
+
+        if (err instanceof VoucherApiError && (err.isRateLimit || err.isNetworkError)) {
+          // Keep last good voucher state! Never clear a valid voucher because of 429
+          setMessage({
+            text: 'Diskon dihitung ulang saat checkout.',
+            success: false,
+            isWarning: true,
+          })
+          return
+        }
+
+        // Legitimate rejection (e.g. min purchase no longer met after item removal)
+        setVoucher(null)
+        removeFromStorage()
+        setMessage({
+          text: err instanceof Error ? err.message : 'Voucher dibatalkan karena isi keranjang berubah.',
+          success: false,
+        })
+      }
+    }, 500)
+
+    return () => {
+      clearTimeout(timer)
+      abortController.abort()
+    }
+  }, [items, activeVoucherCode])
+
+  const setInput = (val: string) => {
+    setVoucherInput(val)
+    setMessage(null)
+  }
+
+  return {
+    voucherInput,
+    setInput,
+    voucher,
+    message,
+    isApplying,
+    applyVoucher,
   }
 }
 
@@ -105,6 +293,7 @@ function CartItems({ compact = false }: { compact?: boolean }) {
 
 function Summary({
   voucher,
+  voucherInput,
   onVoucherChange,
   onVoucherApply,
   message,
@@ -112,19 +301,18 @@ function Summary({
   compact = false,
 }: {
   voucher: Voucher | null
+  voucherInput: string
   onVoucherChange: (value: string) => void
   onVoucherApply: () => void
-  message: { text: string; success: boolean } | null
+  message: { text: string; success: boolean; isWarning?: boolean } | null
   isApplying?: boolean
   compact?: boolean
 }) {
   const { items } = useCart()
   const totals = calculateTotals(items, voucher)
-  const [code, setCode] = useState('')
 
-  const checkoutHref = voucher
-    ? `/checkout?voucher=${encodeURIComponent(voucher.code)}`
-    : '/checkout'
+  // Requirement 3: Stop putting the code in the URL; use sessionStorage only
+  const checkoutHref = '/checkout'
 
   return (
     <section
@@ -138,11 +326,8 @@ function Summary({
         </label>
         <input
           id={compact ? 'voucher-drawer' : 'voucher-page'}
-          value={code}
-          onChange={(event) => {
-            setCode(event.target.value)
-            onVoucherChange(event.target.value)
-          }}
+          value={voucherInput}
+          onChange={(event) => onVoucherChange(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.keyCode !== 229) {
               onVoucherApply()
@@ -163,7 +348,13 @@ function Summary({
       {message && (
         <p
           role="status"
-          className={`mt-2 text-xs ${message.success ? 'text-pitch' : 'text-flare'}`}
+          className={`mt-2 text-xs ${
+            message.success
+              ? 'text-pitch'
+              : message.isWarning
+              ? 'font-medium text-amber-700'
+              : 'text-flare'
+          }`}
         >
           {message.text}
         </p>
@@ -197,89 +388,14 @@ function Summary({
 
 export function CartDrawer() {
   const { items, drawerOpen, setDrawerOpen, count } = useCart()
-  const [voucherInput, setVoucherInput] = useState('')
-  const [voucher, setVoucher] = useState<Voucher | null>(null)
-  const [message, setMessage] = useState<{ text: string; success: boolean } | null>(null)
-  const [isApplying, setIsApplying] = useState(false)
-
-  const applyVoucher = async () => {
-    const normalized = voucherInput.trim().toUpperCase()
-    if (!normalized) {
-      setMessage({ text: 'Masukkan kode voucher terlebih dahulu.', success: false })
-      return
-    }
-
-    if (items.length === 0) {
-      setMessage({ text: 'Keranjang belanja masih kosong.', success: false })
-      return
-    }
-
-    setIsApplying(true)
-    try {
-      const payload = items.map((it) => ({ variantId: it.variantId, quantity: it.quantity }))
-      const result = await previewVoucherApi(normalized, payload)
-      setVoucher({ code: result.code, discount: result.discount })
-      setMessage({ text: `Voucher ${result.code} berhasil digunakan.`, success: true })
-      try {
-        window.sessionStorage.setItem('jpsco-applied-voucher', result.code)
-      } catch {
-        // Ignore session storage errors
-      }
-    } catch (err) {
-      setVoucher(null)
-      setMessage({
-        text: err instanceof Error ? err.message : 'Kode voucher tidak valid atau sudah tidak berlaku.',
-        success: false,
-      })
-      try {
-        window.sessionStorage.removeItem('jpsco-applied-voucher')
-      } catch {
-        // Ignore
-      }
-    } finally {
-      setIsApplying(false)
-    }
-  }
-
-  // Requirement 8: Invalidate & re-preview whenever cart contents change
-  const activeVoucherCode = voucher?.code
-  useEffect(() => {
-    if (!activeVoucherCode) return
-
-    if (items.length === 0) {
-      setVoucher(null)
-      setMessage(null)
-      try {
-        window.sessionStorage.removeItem('jpsco-applied-voucher')
-      } catch {
-        // Ignore
-      }
-      return
-    }
-
-    const payload = items.map((it) => ({ variantId: it.variantId, quantity: it.quantity }))
-    previewVoucherApi(activeVoucherCode, payload)
-      .then((result) => {
-        setVoucher({ code: result.code, discount: result.discount })
-      })
-      .catch((err) => {
-        setVoucher(null)
-        setMessage({
-          text: err instanceof Error ? err.message : 'Voucher dibatalkan karena isi keranjang berubah.',
-          success: false,
-        })
-        try {
-          window.sessionStorage.removeItem('jpsco-applied-voucher')
-        } catch {
-          // Ignore
-        }
-      })
-  }, [items, activeVoucherCode])
-
-  const setInput = (value: string) => {
-    setVoucherInput(value)
-    setMessage(null)
-  }
+  const {
+    voucherInput,
+    setInput,
+    voucher,
+    message,
+    isApplying,
+    applyVoucher,
+  } = useCartVoucher(items)
 
   return (
     <>
@@ -324,6 +440,7 @@ export function CartDrawer() {
                   <Summary
                     compact
                     voucher={voucher}
+                    voucherInput={voucherInput}
                     onVoucherChange={setInput}
                     onVoucherApply={applyVoucher}
                     message={message}
@@ -361,85 +478,14 @@ export function CartDrawer() {
 
 export function CartPage() {
   const { items, count } = useCart()
-  const [voucherInput, setVoucherInput] = useState('')
-  const [voucher, setVoucher] = useState<Voucher | null>(null)
-  const [message, setMessage] = useState<{ text: string; success: boolean } | null>(null)
-  const [isApplying, setIsApplying] = useState(false)
-
-  const applyVoucher = async () => {
-    const normalized = voucherInput.trim().toUpperCase()
-    if (!normalized) {
-      setMessage({ text: 'Masukkan kode voucher terlebih dahulu.', success: false })
-      return
-    }
-
-    if (items.length === 0) {
-      setMessage({ text: 'Keranjang belanja masih kosong.', success: false })
-      return
-    }
-
-    setIsApplying(true)
-    try {
-      const payload = items.map((it) => ({ variantId: it.variantId, quantity: it.quantity }))
-      const result = await previewVoucherApi(normalized, payload)
-      setVoucher({ code: result.code, discount: result.discount })
-      setMessage({ text: `Voucher ${result.code} berhasil digunakan.`, success: true })
-      try {
-        window.sessionStorage.setItem('jpsco-applied-voucher', result.code)
-      } catch {
-        // Ignore
-      }
-    } catch (err) {
-      setVoucher(null)
-      setMessage({
-        text: err instanceof Error ? err.message : 'Kode voucher tidak valid atau sudah tidak berlaku.',
-        success: false,
-      })
-      try {
-        window.sessionStorage.removeItem('jpsco-applied-voucher')
-      } catch {
-        // Ignore
-      }
-    } finally {
-      setIsApplying(false)
-    }
-  }
-
-  // Requirement 8: Invalidate & re-preview whenever cart contents change
-  const activeVoucherCode = voucher?.code
-  useEffect(() => {
-    if (!activeVoucherCode) return
-
-    if (items.length === 0) {
-      setVoucher(null)
-      setMessage(null)
-      try {
-        window.sessionStorage.removeItem('jpsco-applied-voucher')
-      } catch {
-        // Ignore
-      }
-      return
-    }
-
-    const payload = items.map((it) => ({ variantId: it.variantId, quantity: it.quantity }))
-    previewVoucherApi(activeVoucherCode, payload)
-      .then((result) => {
-        setVoucher({ code: result.code, discount: result.discount })
-      })
-      .catch((err) => {
-        setVoucher(null)
-        setMessage({
-          text: err instanceof Error ? err.message : 'Voucher dibatalkan karena isi keranjang berubah.',
-          success: false,
-        })
-        try {
-          window.sessionStorage.removeItem('jpsco-applied-voucher')
-        } catch {
-          // Ignore
-        }
-      })
-  }, [items, activeVoucherCode])
-
+  const {
+    voucherInput,
+    setInput,
+    voucher,
+    message,
+    isApplying,
+    applyVoucher,
+  } = useCartVoucher(items)
   return (
     <div className="min-h-screen bg-chalk">
       <Header sectionPrefix="/" />
@@ -467,10 +513,8 @@ export function CartPage() {
             <div className="lg:sticky lg:top-24">
               <Summary
                 voucher={voucher}
-                onVoucherChange={(value) => {
-                  setVoucherInput(value)
-                  setMessage(null)
-                }}
+                voucherInput={voucherInput}
+                onVoucherChange={setInput}
                 onVoucherApply={applyVoucher}
                 message={message}
                 isApplying={isApplying}

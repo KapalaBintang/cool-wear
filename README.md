@@ -56,6 +56,18 @@ src/
   - A structured error log is emitted with `orderNumber` and `paymentId` for admin alerting.
   - The buyer order DTO exposes `paymentNeedsAttention: true`. The frontend displays a warning banner instructing the buyer to contact JPSCO customer service via WhatsApp for manual order fulfillment or refund processing.
 
+### 5. Rate Limiting & Client IP Derivation
+- **Client IP Derivation**: Derived strictly from platform-trusted edge reverse-proxy headers via `getClientIp(req)` in `src/shared/http/index.ts`:
+  1. `cf-connecting-ip` (Cloudflare edge proxy)
+  2. `x-real-ip` (Nginx / Vercel edge proxy)
+  3. `x-vercel-forwarded-for` (Vercel edge proxy)
+  4. Fallback: `127.0.0.1` (local development / testing)
+  The application **never** trusts client-supplied, spoofable `x-forwarded-for` directly.
+- **In-Memory Rate Limiter Limitation (`MemoryRateLimiter`)**:
+  - `src/shared/infra/cache/rate-limiter.ts` uses an in-process, sliding-window `MemoryRateLimiter` map.
+  - **Limitation**: In horizontally scaled or serverless deployments (such as Vercel Serverless Functions, AWS Lambda, or clustered container pods), memory state is **not** shared across separate process instances. Each instance maintains its own in-memory counters.
+  - **Production Migration Path**: If strict cross-instance rate limiting is required across multi-region serverless clusters, the in-memory limiter should be swapped with a distributed store (such as Upstash Redis) behind the rate limiting port.
+
 ## Known Risks & Edge Cases
 
 ### Gateway Timeout After Payment Creation

@@ -1,25 +1,44 @@
 import type { VoucherRepository } from '@/modules/vouchers/application/ports'
 import type { VoucherPreviewResult, VoucherRecord } from '@/modules/vouchers/domain/types'
-import { calculateVoucherDiscount } from '@/modules/vouchers/domain/voucher-rules'
+
+export interface CannedDiscountResponse {
+  discount: number
+  minPurchase: number
+}
 
 export class InMemoryVoucherRepository implements VoucherRepository {
   vouchers: VoucherRecord[] = []
+  cannedDiscounts = new Map<string, CannedDiscountResponse>()
+  cannedErrors = new Map<string, string>()
+  calculateDiscountCalls: Array<{ code: string; subtotal: number }> = []
+
+  setCannedDiscount(code: string, response: CannedDiscountResponse): void {
+    this.cannedDiscounts.set(code.trim().toUpperCase(), response)
+  }
+
+  setCannedError(code: string, error: string): void {
+    this.cannedErrors.set(code.trim().toUpperCase(), error)
+  }
 
   async calculateDiscount(code: string, subtotal: number): Promise<VoucherPreviewResult> {
     const cleanCode = code.trim().toUpperCase()
-    const voucher = this.vouchers.find((v) => v.code === cleanCode)
-    const result = calculateVoucherDiscount(voucher, subtotal)
+    this.calculateDiscountCalls.push({ code: cleanCode, subtotal })
 
-    if (result.error) {
-      throw new Error(result.error)
+    if (this.cannedErrors.has(cleanCode)) {
+      throw new Error(this.cannedErrors.get(cleanCode)!)
+    }
+
+    const canned = this.cannedDiscounts.get(cleanCode)
+    if (!canned) {
+      throw new Error('VOUCHER_INVALID')
     }
 
     return {
-      code: voucher!.code,
-      discount: result.discount,
+      code: cleanCode,
+      discount: canned.discount,
       subtotal,
-      total: subtotal - result.discount,
-      minPurchase: voucher!.minPurchase,
+      total: Math.max(0, subtotal - canned.discount),
+      minPurchase: canned.minPurchase,
     }
   }
 
