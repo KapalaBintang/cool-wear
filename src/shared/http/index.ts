@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z, type ZodSchema } from 'zod'
-import { ValidationError, mapErrorToHttp } from '@/shared/errors'
+import { ValidationError, ForbiddenError, mapErrorToHttp } from '@/shared/errors'
 
 export interface RequestContext {
   requestId: string
@@ -186,3 +186,51 @@ export function jsonOk<T>(data: T, status = 200, init?: ResponseInit): Response 
     ...init,
   })
 }
+
+/**
+ * CSRF mitigation: Verifies that the request's Origin header matches the host header.
+ * Required for mutating admin endpoints.
+ */
+export function verifyOrigin(req: Request): void {
+  const origin = req.headers.get('origin')
+  const host = req.headers.get('host')
+
+  if (!origin || !host) {
+    throw new ForbiddenError(
+      'Missing Origin or Host header',
+      'Permintaan tidak diizinkan: header Origin tidak valid.'
+    )
+  }
+
+  try {
+    const originHost = new URL(origin).host
+    if (originHost !== host) {
+      throw new ForbiddenError(
+        `Origin mismatch: origin=${originHost}, host=${host}`,
+        'Permintaan tidak diizinkan: Origin tidak cocok.'
+      )
+    }
+  } catch {
+    throw new ForbiddenError(
+      'Invalid Origin URL format',
+      'Permintaan tidak diizinkan: Format Origin tidak valid.'
+    )
+  }
+}
+
+/**
+ * Standard admin success JSON helper with Cache-Control: no-store
+ */
+export function jsonAdminOk<T>(data: T, status = 200, init?: ResponseInit): Response {
+  const headers = new Headers(init?.headers)
+  headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate')
+  headers.set('Pragma', 'no-cache')
+  headers.set('Expires', '0')
+
+  return NextResponse.json(data, {
+    status,
+    ...init,
+    headers,
+  })
+}
+

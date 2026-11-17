@@ -100,6 +100,40 @@ pnpm typecheck
 # Run linter
 pnpm lint
 
+# Create administrator account interactively in terminal
+node --experimental-strip-types scripts/create-admin.ts
+```
+
+## Admin Setup & Security (Stage 6b)
+
+### 1. Disable Public Sign-ups (Supabase Dashboard)
+In the Supabase Management Dashboard:
+1. Navigate to **Authentication** > **Providers** > **Email**.
+2. Toggle OFF **Enable Signups** (Save changes).
+3. Under **Authentication** > **URL Configuration**, confirm redirect URLs.
+This ensures only administrators provisioned via service credentials can ever exist in `auth.users`.
+
+### 2. Admin User Provisioning
+Administrators must never be created by inserting raw SQL records into `auth.users`. Use the terminal script:
+```bash
+node --experimental-strip-types scripts/create-admin.ts
+```
+The script interactively prompts for email, full name, and password, creates the user through `supabase.auth.admin.createUser`, and provisions the `admin` role in `public.profiles`.
+
+### 3. Admin Security & Guard Layer
+- **Defense in Depth**: Every `/api/admin/*` route handler and use case executes `requireAdmin(supabaseClient)` using `auth.getUser()` (never `getSession()`), followed by checking `profiles.role === 'admin'`.
+- **Fast UX Protection**: `src/proxy.ts` (Next.js 16 proxy convention) redirects unauthenticated requests on `/admin/*` to `/admin/login`, refreshing Supabase SSR cookies.
+- **CSRF Defense**: All mutating admin route handlers (`POST`) verify that the `Origin` header matches the `Host` header via `verifyOrigin(req)`.
+- **Cache Prevention**: All admin responses specify `Cache-Control: no-store` and `export const dynamic = 'force-dynamic'`.
+- **Generic Auth Error**: Login failures for incorrect password or non-admin accounts return the identical generic error: `"Email atau kata sandi tidak valid."`.
+
+### 4. Concurrency & Status Transitions
+- Order status transitions are guarded in PostgreSQL via `admin_transition_order`:
+  - Enforces row-level lock (`FOR UPDATE`) and checks `v_order.status = p_expected_status`. Concurrent edits return HTTP 409 Conflict.
+  - Allowed transitions: `paid -> processing`, `processing -> shipped` (requires non-empty trimmed tracking number), `shipped -> completed`, `shipped -> shipped` (allowed typo fix for tracking number), and `pending_payment -> cancelled` (calls `expire_order` and best-effort cancels gateway VA).
+  - Direct cancellation of paid orders (`paid -> cancelled`) is strictly forbidden and raises `ORDER_PAID_CANNOT_CANCEL`.
+
+
 # Build production bundle
 pnpm build
 ```

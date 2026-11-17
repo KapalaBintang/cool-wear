@@ -372,6 +372,9 @@ export type Database = {
           paid_at: string | null
           last_checked_at: string | null
           needs_manual_refund: boolean
+          refunded_at: string | null
+          refund_note: string | null
+          refunded_by: string | null
           raw_response: Json | null
           created_at: string
         }
@@ -390,6 +393,9 @@ export type Database = {
           paid_at?: string | null
           last_checked_at?: string | null
           needs_manual_refund?: boolean
+          refunded_at?: string | null
+          refund_note?: string | null
+          refunded_by?: string | null
           raw_response?: Json | null
           created_at?: string
         }
@@ -408,6 +414,9 @@ export type Database = {
           paid_at?: string | null
           last_checked_at?: string | null
           needs_manual_refund?: boolean
+          refunded_at?: string | null
+          refund_note?: string | null
+          refunded_by?: string | null
           raw_response?: Json | null
           created_at?: string
         }
@@ -443,6 +452,36 @@ export type Database = {
         }
         Relationships: []
       }
+      audit_logs: {
+        Row: {
+          id: string
+          actor_id: string | null
+          action: string
+          entity: string
+          entity_id: string | null
+          detail: Json | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          actor_id?: string | null
+          action: string
+          entity: string
+          entity_id?: string | null
+          detail?: Json | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          actor_id?: string | null
+          action?: string
+          entity?: string
+          entity_id?: string | null
+          detail?: Json | null
+          created_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       v_sales_daily: {
@@ -455,6 +494,15 @@ export type Database = {
       }
     }
     Functions: {
+      admin_transition_order: {
+        Args: {
+          p_order_id: string
+          p_expected_status: OrderStatus
+          p_new_status: OrderStatus
+          p_tracking_number?: string | null
+        }
+        Returns: Database['public']['Tables']['orders']['Row']
+      }
       calculate_voucher_discount: {
         Args: {
           p_voucher_code: string

@@ -1,10 +1,18 @@
 'use client'
 
-import { useState } from 'react'
-import { CalendarDays, Check, ChevronRight, CreditCard, Search, TicketPercent, Trash2, Truck, UserRound, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import useSWR from 'swr'
+import { AlertCircle, CalendarDays, Check, ChevronRight, CreditCard, Loader2, Search, TicketPercent, Trash2, Truck, UserRound, X } from 'lucide-react'
 import { formatRupiah } from '@/lib/mock-data'
 import { useAdminStore } from '@/components/admin/admin-shell'
 import type { AdminOrder, AdminVoucher } from '@/lib/admin-data'
+import type { AdminOrderDetail, AdminOrderSummary, OrderStatus } from '@/modules/admin'
+
+const fetcher = (url: string) =>
+  fetch(url).then((res) => {
+    if (!res.ok) throw new Error('Network error')
+    return res.json()
+  })
 
 const panel = 'border border-line bg-surface'
 const inputClass = 'min-h-10 w-full border border-line bg-chalk px-3 text-sm outline-none transition focus:border-pitch focus:ring-2 focus:ring-pitch/10'
@@ -31,33 +39,426 @@ function Empty({ title, detail }: { title: string; detail: string }) {
   return <div className="flex min-h-44 flex-col items-center justify-center px-5 py-8 text-center"><span className="mb-3 flex size-10 items-center justify-center border border-line text-ink/45"><TicketPercent size={17}/></span><p className="text-sm font-semibold">{title}</p><p className="mt-1 max-w-xs text-xs leading-5 text-ink/50">{detail}</p></div>
 }
 
-function OrderDrawer({ order, onClose }: { order: AdminOrder; onClose: () => void }) {
-  const { setOrders } = useAdminStore()
-  const [tracking, setTracking] = useState(order.tracking)
-  const [status, setStatus] = useState<AdminOrder['status']>(order.status)
-  return <div className="fixed inset-0 z-50 flex justify-end bg-ink/40" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}><section role="dialog" aria-modal="true" aria-labelledby="order-drawer-title" className="flex h-full w-full max-w-[530px] flex-col border-l border-line bg-chalk shadow-2xl"><div className="flex items-center justify-between border-b border-line bg-surface px-5 py-4"><div><p className="text-[9px] font-bold uppercase tracking-[.15em] text-pitch">Detail pesanan</p><h2 id="order-drawer-title" className="price-number mt-0.5 text-2xl font-bold">{order.id}</h2></div><button onClick={onClose} aria-label="Tutup detail pesanan" className="inline-flex size-9 items-center justify-center border border-line"><X size={17}/></button></div><div className="flex-1 overflow-y-auto p-5">
-    <div className="flex items-center justify-between gap-3 border-b border-line pb-4"><OrderTag status={order.status}/><span className="text-[10px] text-ink/50">{order.date}</span></div>
-    <section className="border-b border-line py-4"><h3 className="display mb-3 flex items-center gap-2 text-xl"><UserRound size={15}/> Pembeli</h3><p className="text-sm font-semibold">{order.buyer}</p><p className="mt-1 text-xs text-ink/55">{order.email} · {order.phone}</p><p className="mt-3 text-xs leading-5 text-ink/65">{order.address}<br/>{order.city}</p></section>
-    <section className="border-b border-line py-4"><h3 className="display mb-2 flex items-center gap-2 text-xl"><CreditCard size={15}/> Pembayaran</h3><div className="flex items-center justify-between text-xs"><span className="text-ink/55">Status pembayaran</span><Tag tone={order.payment === 'Lunas' ? 'good' : 'warn'}>{order.payment}</Tag></div><p className="mt-3 flex items-center justify-between text-xs"><span className="text-ink/55">Total pesanan</span><span className="price-number text-base font-bold">{formatRupiah(order.total)}</span></p></section>
-    <section className="border-b border-line py-4"><h3 className="display mb-3 text-xl">Item pesanan <span className="font-sans text-xs font-normal text-ink/45">· {order.items.length} item</span></h3><div className="flex flex-col divide-y divide-line">{order.items.map((item, index) => <div key={`${item.name}-${index}`} className="flex items-center gap-3 py-2.5"><img src={item.image} alt="" className="size-12 border border-line object-cover"/><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold">{item.name}</p><p className="mt-1 text-[10px] text-ink/50">{item.size} · {item.color} · {item.quantity} pcs</p></div><span className="price-number text-xs font-semibold">{formatRupiah(item.quantity * item.price)}</span></div>)}</div></section>
-    <form onSubmit={event => { event.preventDefault(); setOrders(current => current.map(item => item.id === order.id ? { ...item, tracking: tracking.trim(), status } : item)); onClose() }} className="py-4"><h3 className="display mb-3 flex items-center gap-2 text-xl"><Truck size={15}/> Pengiriman & status</h3><label className="mb-3 block"><span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[.12em] text-ink/55">Nomor resi</span><input value={tracking} onChange={event => setTracking(event.target.value)} className="min-h-10 w-full border border-line bg-surface px-3 text-sm outline-none focus:border-pitch" placeholder="Masukkan nomor resi"/></label><label className="block"><span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[.12em] text-ink/55">Status pesanan</span><select value={status} onChange={event => setStatus(event.target.value as AdminOrder['status'])} className="min-h-10 w-full border border-line bg-surface px-3 text-sm outline-none focus:border-pitch">{orderStatuses.map(item => <option key={item}>{item}</option>)}</select></label><div className="mt-4 flex justify-end"><Button type="submit">Simpan perubahan <Check size={13}/></Button></div></form>
-    </div></section></div>
+function OrderDrawer({
+  orderId,
+  onClose,
+  onMutate,
+}: {
+  orderId: string
+  onClose: () => void
+  onMutate?: () => void
+}) {
+  const { data, mutate } = useSWR<{ order: AdminOrderDetail }>(
+    `/api/admin/orders/${orderId}`,
+    fetcher
+  )
+  const order = data?.order
+
+  const [tracking, setTracking] = useState('')
+  const [selectedStatus, setSelectedStatus] = useState<string>('')
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+
+  // Initialize tracking and status when order loads
+  useEffect(() => {
+    if (order) {
+      setTracking(order.shipping.trackingNumber || '')
+      setSelectedStatus(order.statusLabel)
+    }
+  }, [order])
+
+  const labelToDbMap: Record<string, OrderStatus> = {
+    'Menunggu pembayaran': 'pending_payment',
+    'Perlu diproses': 'paid',
+    'Diproses': 'processing',
+    'Dikirim': 'shipped',
+    'Selesai': 'completed',
+    'Dibatalkan': 'cancelled',
+    'Kedaluwarsa': 'expired',
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!order) return
+    setError(null)
+    setLoading(true)
+
+    try {
+      const newStatus = labelToDbMap[selectedStatus] || (selectedStatus as OrderStatus)
+
+      const res = await fetch(`/api/admin/orders/${order.id}/transition`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          expectedStatus: order.status,
+          newStatus,
+          trackingNumber: tracking.trim() || null,
+        }),
+      })
+
+      const resData = await res.json()
+      if (!res.ok) {
+        setError(resData?.error?.userMessage || 'Gagal memperbarui status pesanan.')
+        return
+      }
+
+      await mutate()
+      onMutate?.()
+      onClose()
+    } catch {
+      setError('Terjadi kendala jaringan saat memperbarui pesanan.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-ink/40"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="order-drawer-title"
+        className="flex h-full w-full max-w-[530px] flex-col border-l border-line bg-chalk shadow-2xl"
+      >
+        <div className="flex items-center justify-between border-b border-line bg-surface px-5 py-4">
+          <div>
+            <p className="text-[9px] font-bold uppercase tracking-[.15em] text-pitch">
+              Detail pesanan
+            </p>
+            <h2 id="order-drawer-title" className="price-number mt-0.5 text-2xl font-bold">
+              {order?.orderNumber || 'Memuat...'}
+            </h2>
+          </div>
+          <button
+            onClick={onClose}
+            aria-label="Tutup detail pesanan"
+            className="inline-flex size-9 items-center justify-center border border-line"
+          >
+            <X size={17} />
+          </button>
+        </div>
+
+        {!order ? (
+          <div className="flex flex-1 items-center justify-center p-8">
+            <Loader2 size={24} className="animate-spin text-ink/45" />
+          </div>
+        ) : (
+          <div className="flex-1 overflow-y-auto p-5">
+            <div className="flex items-center justify-between gap-3 border-b border-line pb-4">
+              <OrderTag status={order.statusLabel as AdminOrder['status']} />
+              <span className="text-[10px] text-ink/50">
+                {new Date(order.createdAt).toLocaleDateString('id-ID', {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </span>
+            </div>
+
+            {error && (
+              <div
+                role="alert"
+                className="mt-4 flex items-start gap-2 border border-flare/30 bg-flare/5 p-3 text-xs text-flare"
+              >
+                <AlertCircle size={15} className="mt-0.5 shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <section className="border-b border-line py-4">
+              <h3 className="display mb-3 flex items-center gap-2 text-xl">
+                <UserRound size={15} /> Pembeli
+              </h3>
+              <p className="text-sm font-semibold">{order.buyer.name}</p>
+              <p className="mt-1 text-xs text-ink/55">
+                {order.buyer.email || '-'} · {order.buyer.phone}
+              </p>
+              <p className="mt-3 text-xs leading-5 text-ink/65">
+                {order.buyer.addressLine}
+                <br />
+                {[order.buyer.districtName, order.buyer.cityName, order.buyer.provinceName]
+                  .filter(Boolean)
+                  .join(', ')}{' '}
+                {order.buyer.postalCode}
+              </p>
+              {order.buyer.note && (
+                <p className="mt-2 border-l-2 border-line pl-2 text-[11px] italic text-ink/50">
+                  Catatan: {order.buyer.note}
+                </p>
+              )}
+            </section>
+
+            <section className="border-b border-line py-4">
+              <h3 className="display mb-2 flex items-center gap-2 text-xl">
+                <CreditCard size={15} /> Pembayaran
+              </h3>
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-ink/55">Status pembayaran</span>
+                <Tag tone={order.payment?.isPaid ? 'good' : 'warn'}>
+                  {order.payment?.isPaid ? 'Lunas' : 'Menunggu'}
+                </Tag>
+              </div>
+              <div className="mt-2 flex items-center justify-between text-xs text-ink/60">
+                <span>Metode</span>
+                <span className="font-mono uppercase">{order.payment?.method || '-'}</span>
+              </div>
+              {order.payment?.vaNumber && (
+                <div className="mt-1 flex items-center justify-between text-xs text-ink/60">
+                  <span>No. Virtual Account</span>
+                  <span className="font-mono font-bold">{order.payment.vaNumber}</span>
+                </div>
+              )}
+              <p className="mt-3 flex items-center justify-between text-xs">
+                <span className="text-ink/55">Total pesanan</span>
+                <span className="price-number text-base font-bold">
+                  {formatRupiah(order.total)}
+                </span>
+              </p>
+            </section>
+
+            <section className="border-b border-line py-4">
+              <h3 className="display mb-3 text-xl">
+                Item pesanan{' '}
+                <span className="font-sans text-xs font-normal text-ink/45">
+                  · {order.items.length} item
+                </span>
+              </h3>
+              <div className="flex flex-col divide-y divide-line">
+                {order.items.map((item, index) => (
+                  <div key={`${item.productName}-${index}`} className="flex items-center gap-3 py-2.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-semibold">{item.productName}</p>
+                      <p className="mt-1 text-[10px] text-ink/50">
+                        {item.size} · {item.color} · {item.qty} pcs
+                      </p>
+                    </div>
+                    <span className="price-number text-xs font-semibold">
+                      {formatRupiah(item.qty * item.unitPrice)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <form onSubmit={handleSubmit} className="py-4">
+              <h3 className="display mb-3 flex items-center gap-2 text-xl">
+                <Truck size={15} /> Pengiriman & status
+              </h3>
+              <div className="mb-3 text-xs text-ink/60">
+                <p>
+                  Kurir: <span className="font-semibold uppercase">{order.shipping.courier}</span> ({order.shipping.service})
+                </p>
+              </div>
+              <label className="mb-3 block">
+                <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[.12em] text-ink/55">
+                  Nomor resi
+                </span>
+                <input
+                  value={tracking}
+                  onChange={(event) => setTracking(event.target.value)}
+                  className="min-h-10 w-full border border-line bg-surface px-3 text-sm outline-none focus:border-pitch"
+                  placeholder="Masukkan nomor resi pengiriman"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[.12em] text-ink/55">
+                  Status pesanan
+                </span>
+                <select
+                  value={selectedStatus}
+                  onChange={(event) => setSelectedStatus(event.target.value)}
+                  className="min-h-10 w-full border border-line bg-surface px-3 text-sm outline-none focus:border-pitch"
+                >
+                  <option value="Perlu diproses">Perlu diproses</option>
+                  <option value="Diproses">Diproses</option>
+                  <option value="Dikirim">Dikirim</option>
+                  <option value="Selesai">Selesai</option>
+                  <option value="Dibatalkan">Dibatalkan</option>
+                </select>
+              </label>
+              <div className="mt-4 flex justify-end">
+                <Button type="submit" disabled={loading}>
+                  {loading ? 'Menyimpan...' : 'Simpan perubahan'} <Check size={13} />
+                </Button>
+              </div>
+            </form>
+          </div>
+        )}
+      </section>
+    </div>
+  )
 }
 
 export function AdminOrders() {
-  const { orders } = useAdminStore()
   const [filter, setFilter] = useState('Semua')
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
   const tabs = ['Semua', ...orderStatuses]
-  const rows = orders.filter(order => (filter === 'Semua' || order.status === filter) && `${order.id} ${order.buyer} ${order.phone}`.toLowerCase().includes(query.toLowerCase()))
-  const order = orders.find(item => item.id === selected)
-  return <><Heading eyebrow="Penjualan" title="Pesanan" detail="Kelola pembayaran, siapkan paket, dan perbarui status pengiriman." action={<span className="inline-flex min-h-9 items-center gap-2 border border-line bg-surface px-3 text-[10px] font-bold uppercase tracking-[.1em]">{orders.length} pesanan demo</span>}/>
-    <section className={panel}><div role="tablist" aria-label="Filter status pesanan" className="flex gap-1 overflow-x-auto border-b border-line px-3 pt-3">{tabs.map(tab => <button key={tab} role="tab" aria-selected={filter === tab} onClick={() => setFilter(tab)} className={`relative min-h-9 shrink-0 px-2.5 text-[10px] font-bold uppercase tracking-[.08em] ${filter === tab ? 'text-pitch' : 'text-ink/45 hover:text-ink'}`}>{tab}<span className="ml-1.5 text-[9px] tabular-nums">{tab === 'Semua' ? orders.length : orders.filter(orderItem => orderItem.status === tab).length}</span>{filter === tab && <span className="absolute inset-x-2 bottom-0 h-0.5 bg-pitch"/>}</button>)}</div><div className="flex flex-col gap-3 border-b border-line p-3 sm:flex-row sm:items-center sm:justify-between sm:px-4"><div><p className="display text-2xl leading-none">Daftar pesanan</p><p className="mt-1 text-[10px] text-ink/45">Pilih baris untuk membuka detail dan mengubah status.</p></div><label className="flex min-h-9 items-center gap-2 border border-line bg-chalk px-2.5 sm:w-56"><Search size={14} className="text-ink/45"/><span className="sr-only">Cari pesanan</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="No. order, nama..." className="w-full bg-transparent text-xs outline-none"/></label></div>
-      {rows.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-xs"><thead><tr className="border-b border-line bg-chalk/60 text-[9px] font-bold uppercase tracking-[.1em] text-ink/45"><th className="px-4 py-3">Order</th><th className="px-3 py-3">Pelanggan</th><th className="px-3 py-3">Tanggal</th><th className="px-3 py-3">Pembayaran</th><th className="px-3 py-3">Total</th><th className="px-3 py-3">Status</th><th className="px-4 py-3"/></tr></thead><tbody>{rows.map(orderItem => <tr key={orderItem.id} onClick={() => setSelected(orderItem.id)} className="cursor-pointer border-b border-line/70 last:border-0 hover:bg-chalk/65"><td className="price-number px-4 py-3 font-bold"><button type="button" onClick={event => { event.stopPropagation(); setSelected(orderItem.id) }} className="underline decoration-transparent underline-offset-2 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pitch" aria-label={`Buka detail pesanan ${orderItem.id}`}>{orderItem.id}</button></td><td className="px-3 py-3"><p className="font-semibold">{orderItem.buyer}</p><p className="mt-0.5 text-[10px] text-ink/45">{orderItem.phone}</p></td><td className="px-3 py-3 text-ink/55">{orderItem.date.split(',')[0]}</td><td className="px-3 py-3"><Tag tone={orderItem.payment === 'Lunas' ? 'good' : 'warn'}>{orderItem.payment}</Tag></td><td className="price-number px-3 py-3 font-semibold">{formatRupiah(orderItem.total)}</td><td className="px-3 py-3"><OrderTag status={orderItem.status}/></td><td className="px-4 py-3 text-right"><ChevronRight size={15} className="inline text-ink/35"/></td></tr>)}</tbody></table></div> : <Empty title="Pesanan tidak ditemukan" detail="Tidak ada pesanan yang cocok dengan filter ini. Coba ubah pencarian atau status."/>}
-      <div className="flex items-center justify-between border-t border-line px-4 py-3 text-[10px] text-ink/45"><span>Menampilkan {rows.length} dari {orders.length} pesanan</span><span className="flex items-center gap-1"><CalendarDays size={12}/> Data demo · Mei 2025</span></div>
-    </section>{order && <OrderDrawer key={order.id} order={order} onClose={() => setSelected(null)}/>}
-  </>
+
+  const params = new URLSearchParams()
+  if (filter !== 'Semua') {
+    params.set('status', filter)
+  }
+  if (query.trim()) {
+    params.set('search', query.trim())
+  }
+
+  const { data, mutate } = useSWR<{ orders: AdminOrderSummary[]; total: number }>(
+    `/api/admin/orders?${params.toString()}`,
+    fetcher
+  )
+
+  const rows = data?.orders ?? []
+  const totalCount = data?.total ?? rows.length
+
+  return (
+    <>
+      <Heading
+        eyebrow="Penjualan"
+        title="Pesanan"
+        detail="Kelola pembayaran, siapkan paket, dan perbarui status pengiriman."
+        action={
+          <span className="inline-flex min-h-9 items-center gap-2 border border-line bg-surface px-3 text-[10px] font-bold uppercase tracking-[.1em]">
+            {totalCount} pesanan
+          </span>
+        }
+      />
+      <section className={panel}>
+        <div
+          role="tablist"
+          aria-label="Filter status pesanan"
+          className="flex gap-1 overflow-x-auto border-b border-line px-3 pt-3"
+        >
+          {tabs.map((tab) => (
+            <button
+              key={tab}
+              role="tab"
+              aria-selected={filter === tab}
+              onClick={() => setFilter(tab)}
+              className={`relative min-h-9 shrink-0 px-2.5 text-[10px] font-bold uppercase tracking-[.08em] ${
+                filter === tab ? 'text-pitch' : 'text-ink/45 hover:text-ink'
+              }`}
+            >
+              {tab}
+              {filter === tab && (
+                <span className="absolute inset-x-2 bottom-0 h-0.5 bg-pitch" />
+              )}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-col gap-3 border-b border-line p-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+          <div>
+            <p className="display text-2xl leading-none">Daftar pesanan</p>
+            <p className="mt-1 text-[10px] text-ink/45">
+              Pilih baris untuk membuka detail dan mengubah status.
+            </p>
+          </div>
+          <label className="flex min-h-9 items-center gap-2 border border-line bg-chalk px-2.5 sm:w-56">
+            <Search size={14} className="text-ink/45" />
+            <span className="sr-only">Cari pesanan</span>
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="No. order, nama..."
+              className="w-full bg-transparent text-xs outline-none"
+            />
+          </label>
+        </div>
+        {rows.length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-left text-xs">
+              <thead>
+                <tr className="border-b border-line bg-chalk/60 text-[9px] font-bold uppercase tracking-[.1em] text-ink/45">
+                  <th className="px-4 py-3">Order</th>
+                  <th className="px-3 py-3">Pelanggan</th>
+                  <th className="px-3 py-3">Tanggal</th>
+                  <th className="px-3 py-3">Pembayaran</th>
+                  <th className="px-3 py-3">Total</th>
+                  <th className="px-3 py-3">Status</th>
+                  <th className="px-4 py-3" />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((orderItem) => (
+                  <tr
+                    key={orderItem.id}
+                    onClick={() => setSelected(orderItem.id)}
+                    className="cursor-pointer border-b border-line/70 last:border-0 hover:bg-chalk/65"
+                  >
+                    <td className="price-number px-4 py-3 font-bold">
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          setSelected(orderItem.id)
+                        }}
+                        className="underline decoration-transparent underline-offset-2 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pitch"
+                        aria-label={`Buka detail pesanan ${orderItem.orderNumber}`}
+                      >
+                        {orderItem.orderNumber}
+                      </button>
+                    </td>
+                    <td className="px-3 py-3">
+                      <p className="font-semibold">{orderItem.buyerName}</p>
+                      <p className="mt-0.5 text-[10px] text-ink/45">{orderItem.buyerPhone}</p>
+                    </td>
+                    <td className="px-3 py-3 text-ink/55">
+                      {new Date(orderItem.createdAt).toLocaleDateString('id-ID', {
+                        day: '2-digit',
+                        month: 'short',
+                      })}
+                    </td>
+                    <td className="px-3 py-3">
+                      <Tag tone={orderItem.paymentStatus === 'Lunas' ? 'good' : 'warn'}>
+                        {orderItem.paymentStatus}
+                      </Tag>
+                    </td>
+                    <td className="price-number px-3 py-3 font-semibold">
+                      {formatRupiah(orderItem.total)}
+                    </td>
+                    <td className="px-3 py-3">
+                      <OrderTag status={orderItem.statusLabel as AdminOrder['status']} />
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <ChevronRight size={15} className="inline text-ink/35" />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <Empty
+            title="Pesanan tidak ditemukan"
+            detail="Tidak ada pesanan yang cocok dengan filter ini. Coba ubah pencarian atau status."
+          />
+        )}
+        <div className="flex items-center justify-between border-t border-line px-4 py-3 text-[10px] text-ink/45">
+          <span>Menampilkan {rows.length} dari {totalCount} pesanan</span>
+          <span className="flex items-center gap-1">
+            <CalendarDays size={12} /> Data terkini
+          </span>
+        </div>
+      </section>
+      {selected && (
+        <OrderDrawer
+          key={selected}
+          orderId={selected}
+          onClose={() => setSelected(null)}
+          onMutate={mutate}
+        />
+      )}
+    </>
+  )
 }
 
 type VoucherDraft = Omit<AdminVoucher, 'id' | 'used'>

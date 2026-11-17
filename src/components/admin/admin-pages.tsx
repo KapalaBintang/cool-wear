@@ -2,12 +2,20 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
+import useSWR from 'swr'
 import { Area, AreaChart, CartesianGrid, XAxis } from 'recharts'
 import { Activity, ArrowDownRight, ArrowUpRight, Check, ChevronLeft, ChevronRight, CircleAlert, CircleDollarSign, Eye, ImagePlus, MoreHorizontal, Package, Plus, Search, Shirt, ShoppingBag, Trash2, X } from 'lucide-react'
 import { formatRupiah, type ProductCategory } from '@/lib/mock-data'
 import { revenueDays, type AdminOrder, type AdminProduct, type AdminVoucher } from '@/lib/admin-data'
 import { useAdminStore } from '@/components/admin/admin-shell'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
+import type { DashboardStats } from '@/modules/admin'
+
+const fetcher = (url: string) =>
+  fetch(url).then((res) => {
+    if (!res.ok) throw new Error('Network error')
+    return res.json()
+  })
 
 const categories: ProductCategory[] = ['Seragam Anak', 'Jersey', 'Baju Sepak Bola', 'Futsal']
 const statuses = ['Perlu diproses', 'Diproses', 'Dikirim', 'Selesai', 'Dibatalkan'] as const
@@ -42,23 +50,78 @@ function PageButton({ children, onClick, tone = 'dark', disabled = false, type =
 
 export function AdminDashboard() {
   const { products, orders } = useAdminStore()
-  const lowStock = products.flatMap(product => product.variants).filter(variant => variant.stock <= 3).length
-  const revenue = orders.filter(order => order.payment === 'Lunas').reduce((sum, order) => sum + order.total, 0) + 24750000
-  const topProducts = useMemo(() => products.filter(product => product.isBestSeller).slice(0, 4), [products])
+  const { data: dashboardData } = useSWR<DashboardStats>('/api/admin/dashboard', fetcher, {
+    revalidateOnFocus: false,
+  })
+
+  const lowStock = dashboardData
+    ? dashboardData.lowStockCount
+    : products.flatMap((product) => product.variants).filter((variant) => variant.stock <= 3).length
+
+  const revenue = dashboardData
+    ? dashboardData.netRevenue
+    : orders.filter((order) => order.payment === 'Lunas').reduce((sum, order) => sum + order.total, 0)
+
+  const topProducts = useMemo(
+    () => products.filter((product) => product.isBestSeller).slice(0, 4),
+    [products]
+  )
+
+  const chartData = dashboardData?.salesDaily && dashboardData.salesDaily.length > 0
+    ? dashboardData.salesDaily
+    : revenueDays
+
+  const recentOrders = dashboardData?.recentOrders ?? []
+
   const stats = [
-    { label: 'Pendapatan', value: formatRupiah(revenue), meta: '+12,8% dari bulan lalu', icon: CircleDollarSign, tone: 'pitch' },
-    { label: 'Jumlah order', value: '248', meta: '+18 order minggu ini', icon: ShoppingBag, tone: 'ink' },
-    { label: 'Perlu diproses', value: String(orders.filter(order => order.status === 'Perlu diproses').length + 7).padStart(2, '0'), meta: 'Perlu perhatian hari ini', icon: Activity, tone: 'flare' },
-    { label: 'Stok menipis', value: String(lowStock).padStart(2, '0'), meta: 'Varian dengan stok ≤ 3', icon: BoxesIcon, tone: 'ink' },
+    {
+      label: 'Pendapatan',
+      value: formatRupiah(revenue),
+      meta: 'Pendapatan bersih (tanpa ongkir)',
+      icon: CircleDollarSign,
+      tone: 'pitch',
+    },
+    {
+      label: 'Jumlah order',
+      value: String(dashboardData?.totalOrders ?? orders.length),
+      meta: 'Total akumulasi pesanan',
+      icon: ShoppingBag,
+      tone: 'ink',
+    },
+    {
+      label: 'Perlu diproses',
+      value: String(
+        dashboardData?.needsProcessingCount ??
+          orders.filter((order) => order.status === 'Perlu diproses').length
+      ).padStart(2, '0'),
+      meta: 'Pesanan berstatus Lunas',
+      icon: Activity,
+      tone: 'flare',
+    },
+    {
+      label: 'Stok menipis',
+      value: String(lowStock).padStart(2, '0'),
+      meta: 'Varian dengan stok ≤ 3',
+      icon: BoxesIcon,
+      tone: 'ink',
+    },
   ] as const
+
+  const todayLabel = new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date())
+
   return <>
-    <PageHeading eyebrow="Senin, 19 Mei 2025" title="Ringkasan toko" detail="Pantau performa dan aktivitas terbaru JPSCO." action={<Link href="/admin/pesanan" className="inline-flex min-h-9 items-center gap-2 border border-line bg-surface px-3 text-[10px] font-bold uppercase tracking-[.1em] hover:border-ink">Lihat pesanan <ArrowUpRight size={14}/></Link>}/>
+    <PageHeading eyebrow={todayLabel} title="Ringkasan toko" detail="Pantau performa dan aktivitas terbaru JPSCO." action={<Link href="/admin/pesanan" className="inline-flex min-h-9 items-center gap-2 border border-line bg-surface px-3 text-[10px] font-bold uppercase tracking-[.1em] hover:border-ink">Lihat pesanan <ArrowUpRight size={14}/></Link>}/>
     <section aria-label="Statistik toko" className="grid grid-cols-2 gap-2.5 xl:grid-cols-4 xl:gap-3">{stats.map(({ label, value, meta, icon: Icon, tone }) => <article key={label} className={`${panel} min-h-[126px] p-3.5 sm:p-4`}><div className="flex items-center justify-between"><p className="text-[9px] font-bold uppercase tracking-[.12em] text-ink/50 sm:text-[10px]">{label}</p><Icon size={15} className={tone === 'pitch' ? 'text-pitch' : tone === 'flare' ? 'text-flare' : 'text-ink/50'} strokeWidth={1.8}/></div><p className="price-number mt-3 text-2xl font-bold leading-none sm:text-[30px]">{value}</p><p className="mt-2 text-[9px] text-ink/45 sm:text-[10px]">{meta}</p></article>)}</section>
     <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(280px,.85fr)]">
-      <section className={panel}><SectionTitle title="Pendapatan" meta="30 hari terakhir" action={<span className="text-[10px] font-semibold text-pitch">01—30 MEI 2025</span>}/><div className="px-3 pb-2 pt-4 sm:px-5"><ChartContainer config={chartConfig} className="h-[220px] w-full"><AreaChart data={revenueDays} margin={{ top: 8, right: 4, left: -24, bottom: 0 }} accessibilityLayer><defs><linearGradient id="revenueShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-amount)" stopOpacity={0.13}/><stop offset="95%" stopColor="var(--color-amount)" stopOpacity={0}/></linearGradient></defs><CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="2 5"/><XAxis dataKey="day" tickLine={false} axisLine={false} interval={4} tick={{ fill: '#77736b', fontSize: 9 }} tickMargin={9}/><ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel formatter={(value) => <span className="price-number font-bold">{formatRupiah(Number(value))}</span>}/>} /><Area type="monotone" dataKey="amount" stroke="var(--color-amount)" fill="url(#revenueShade)" strokeWidth={2} dot={false} activeDot={{ r: 3, fill: 'var(--pitch)', stroke: 'var(--surface)', strokeWidth: 2 }}/></AreaChart></ChartContainer><div className="mt-2 flex items-center gap-2 border-t border-line pt-3 text-[10px] text-ink/45"><span className="size-1.5 bg-ink"/> Pendapatan kotor per hari <span className="ml-auto flex items-center gap-1 text-pitch"><ArrowUpRight size={12}/> 12,8%</span></div></div></section>
+      <section className={panel}><SectionTitle title="Pendapatan" meta="30 hari terakhir" action={<span className="text-[10px] font-semibold text-pitch">30 HARI TERAKHIR</span>}/><div className="px-3 pb-2 pt-4 sm:px-5"><ChartContainer config={chartConfig} className="h-[220px] w-full"><AreaChart data={chartData} margin={{ top: 8, right: 4, left: -24, bottom: 0 }} accessibilityLayer><defs><linearGradient id="revenueShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-amount)" stopOpacity={0.13}/><stop offset="95%" stopColor="var(--color-amount)" stopOpacity={0}/></linearGradient></defs><CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="2 5"/><XAxis dataKey="day" tickLine={false} axisLine={false} interval={4} tick={{ fill: '#77736b', fontSize: 9 }} tickMargin={9}/><ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel formatter={(value) => <span className="price-number font-bold">{formatRupiah(Number(value))}</span>}/>} /><Area type="monotone" dataKey="amount" stroke="var(--color-amount)" fill="url(#revenueShade)" strokeWidth={2} dot={false} activeDot={{ r: 3, fill: 'var(--pitch)', stroke: 'var(--surface)', strokeWidth: 2 }}/></AreaChart></ChartContainer><div className="mt-2 flex items-center gap-2 border-t border-line pt-3 text-[10px] text-ink/45"><span className="size-1.5 bg-ink"/> Pendapatan bersih toko per hari</div></div></section>
       <section className={panel}><SectionTitle title="Produk terlaris" meta="bulan ini"/><div className="divide-y divide-line">{topProducts.map((product, index) => <div key={product.id} className="flex items-center gap-3 px-4 py-3"><span className="price-number w-5 text-[11px] text-ink/35">0{index + 1}</span><img src={product.images[0]} alt="" className="size-10 border border-line object-cover"/><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold">{product.name}</p><p className="mt-1 text-[10px] text-ink/45">{product.category} · {formatRupiah(product.price)}</p></div><span className="text-[10px] font-semibold text-ink/65">{[84, 62, 48, 31][index]} <span className="font-normal text-ink/40">terjual</span></span></div>)}</div><Link href="/admin/produk" className="flex min-h-10 items-center justify-between border-t border-line px-4 text-[10px] font-bold uppercase tracking-[.1em] text-ink/55 hover:text-pitch">Semua produk <ArrowDownRight size={14}/></Link></section>
     </div>
-    <section className={`${panel} mt-4`}><SectionTitle title="Pesanan terbaru" meta="aktivitas terkini" action={<Link href="/admin/pesanan" className="text-[10px] font-bold uppercase tracking-[.1em] text-pitch">Semua pesanan <ArrowUpRight className="ml-1 inline" size={13}/></Link>}/>{orders.length ? <TableFrame minWidth="650px"><thead><tr className="border-b border-line text-[9px] font-bold uppercase tracking-[.1em] text-ink/45"><th className="px-4 py-3">Nomor order</th><th className="px-4 py-3">Pelanggan</th><th className="px-4 py-3">Tanggal</th><th className="px-4 py-3">Total</th><th className="px-4 py-3">Status</th><th className="px-4 py-3"/></tr></thead><tbody>{orders.slice(0, 4).map(order => <tr key={order.id} className="border-b border-line/70 last:border-0 hover:bg-chalk/70"><td className="price-number px-4 py-3 font-semibold">{order.id}</td><td className="px-4 py-3"><span className="font-semibold">{order.buyer}</span></td><td className="px-4 py-3 text-ink/55">{order.date.split(',')[0]}</td><td className="price-number px-4 py-3 font-semibold">{formatRupiah(order.total)}</td><td className="px-4 py-3"><OrderStatus status={order.status}/></td><td className="px-4 py-3 text-right"><Link href="/admin/pesanan" aria-label={`Lihat ${order.id}`} className="inline-flex size-7 items-center justify-center text-ink/45 hover:text-ink"><Eye size={14}/></Link></td></tr>)}</tbody></TableFrame> : <EmptyState title="Belum ada pesanan" detail="Pesanan terbaru akan muncul di sini."/>}</section>
+    <section className={`${panel} mt-4`}><SectionTitle title="Pesanan terbaru" meta="aktivitas terkini" action={<Link href="/admin/pesanan" className="text-[10px] font-bold uppercase tracking-[.1em] text-pitch">Semua pesanan <ArrowUpRight className="ml-1 inline" size={13}/></Link>}/>{recentOrders.length ? <TableFrame minWidth="650px"><thead><tr className="border-b border-line text-[9px] font-bold uppercase tracking-[.1em] text-ink/45"><th className="px-4 py-3">Nomor order</th><th className="px-4 py-3">Pelanggan</th><th className="px-4 py-3">Tanggal</th><th className="px-4 py-3">Total</th><th className="px-4 py-3">Status</th><th className="px-4 py-3"/></tr></thead><tbody>{recentOrders.slice(0, 4).map(order => <tr key={order.id} className="border-b border-line/70 last:border-0 hover:bg-chalk/70"><td className="price-number px-4 py-3 font-semibold">{order.orderNumber}</td><td className="px-4 py-3"><span className="font-semibold">{order.buyerName}</span></td><td className="px-4 py-3 text-ink/55">{new Date(order.createdAt).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })}</td><td className="price-number px-4 py-3 font-semibold">{formatRupiah(order.total)}</td><td className="px-4 py-3"><OrderStatus status={order.statusLabel as AdminOrder['status']}/></td><td className="px-4 py-3 text-right"><Link href={`/admin/pesanan?id=${order.id}`} aria-label={`Lihat ${order.orderNumber}`} className="inline-flex size-7 items-center justify-center text-ink/45 hover:text-ink"><Eye size={14}/></Link></td></tr>)}</tbody></TableFrame> : <EmptyState title="Belum ada pesanan" detail="Pesanan terbaru akan muncul di sini."/>}</section>
   </>
 }
 

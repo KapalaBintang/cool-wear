@@ -51,6 +51,21 @@ import {
   createPreviewVoucher,
   type PreviewVoucherInput,
 } from '@/modules/vouchers'
+import {
+  SupabaseAdminRepository,
+  requireAdmin,
+  createGetDashboardStats,
+  createListAdminOrders,
+  createGetAdminOrderDetail,
+  createTransitionOrderStatus,
+  createListManualRefunds,
+  createMarkPaymentRefunded,
+  type ListOrdersQuery,
+  type TransitionOrderInput,
+  type MarkRefundedInput,
+} from '@/modules/admin'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database } from '@/shared/infra/supabase/types'
 
 // Composition root: single place where adapters wire into use cases.
 const catalogRepository = new SupabaseCatalogRepository()
@@ -194,6 +209,20 @@ const previewVoucherUseCase = createPreviewVoucher({
   calculateSubtotal: voucherSubtotalCalculator,
 })
 
+// Admin adapters & use cases
+const adminRepo = new SupabaseAdminRepository(adminClient)
+
+const getDashboardStatsUseCase = createGetDashboardStats(adminRepo)
+const listAdminOrdersUseCase = createListAdminOrders(adminRepo)
+const getAdminOrderDetailUseCase = createGetAdminOrderDetail(adminRepo)
+const transitionOrderStatusUseCase = createTransitionOrderStatus(
+  adminRepo,
+  adminRepo,
+  komerceGateway
+)
+const listManualRefundsUseCase = createListManualRefunds(adminRepo)
+const markPaymentRefundedUseCase = createMarkPaymentRefunded(adminRepo, adminRepo)
+
 export const container = {
   catalog: {
     listProducts: (criteria?: ProductFilterCriteria) =>
@@ -254,5 +283,45 @@ export const container = {
   },
   vouchers: {
     previewVoucher: (input: PreviewVoucherInput) => previewVoucherUseCase(input),
+  },
+  admin: {
+    verifyAdminRole: (userId: string) => adminRepo.verifyAdminRole(userId),
+    requireAdmin: (client: SupabaseClient<Database>) => requireAdmin(client),
+    getDashboardStats: async (client: SupabaseClient<Database>) => {
+      await requireAdmin(client)
+      return getDashboardStatsUseCase()
+    },
+    listOrders: async (client: SupabaseClient<Database>, query: ListOrdersQuery) => {
+      await requireAdmin(client)
+      return listAdminOrdersUseCase(query)
+    },
+    getOrderDetail: async (client: SupabaseClient<Database>, id: string) => {
+      await requireAdmin(client)
+      return getAdminOrderDetailUseCase(id)
+    },
+    transitionOrderStatus: async (
+      client: SupabaseClient<Database>,
+      input: TransitionOrderInput
+    ) => {
+      const adminUser = await requireAdmin(client)
+      return transitionOrderStatusUseCase({
+        ...input,
+        actorId: adminUser.id,
+      })
+    },
+    listManualRefunds: async (client: SupabaseClient<Database>) => {
+      await requireAdmin(client)
+      return listManualRefundsUseCase()
+    },
+    markPaymentRefunded: async (
+      client: SupabaseClient<Database>,
+      input: MarkRefundedInput
+    ) => {
+      const adminUser = await requireAdmin(client)
+      return markPaymentRefundedUseCase({
+        ...input,
+        actorId: adminUser.id,
+      })
+    },
   },
 }
