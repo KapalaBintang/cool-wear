@@ -555,26 +555,133 @@ sequenceDiagram
   - Create idempotent `supabase/seed.sql` with 12 catalog products, variants, and categories.
   - Implement `src/shared/config/env.ts` (Zod validation), `src/shared/errors/*`, `src/shared/infra/supabase/*`, and `src/shared/ports/rate-limiter.ts` + `MemoryRateLimiter`.
   - Create `scripts/find-destination-id.ts`.
-- **Stage 2: Shipping Module**:
-  - Implement `src/modules/shipping/*` (RajaOngkir client, mock mode support, domestic destination search, cost calculation, verification).
-  - Implement `/api/location/search` and `/api/shipping/cost` routes with rate limiting.
+- **Stage 2: Shipping Module (Ports and Adapters)**:
+  - Implement `src/modules/shipping/*` (`ShippingOption`, `Destination`, `Weight` value object with min 100g floor).
+  - Explicit mode via `SHIPPING_MODE` (`live` | `mock`); refine `env.ts` to require origin/key in `live` and disallow `mock` in production.
+  - Implement ports: `DestinationSearch`, `ShippingRateProvider`, `CartWeightReader`, `Cache`.
+  - Add `getVariantWeights(variantIds)` to `catalog` module public API; wire to `CartWeightReader` in `container.ts` (cross-module separation). Throws `ValidationError` if variant missing or inactive.
+  - Configurable courier list (`['jne', 'jnt', 'sicepat']`), parallel querying via `Promise.allSettled`, skip 422 errors per courier without failing quote.
+  - Infrastructure Zod schemas in `rajaongkir-schemas.ts` mapped to domain; separate from `contracts.ts`.
+  - Cache: 10 min for cost, 1 hour for destination search (normalized lowercase key), 60s for legitimate empty results, never cache upstream failures.
+  - Wire `checkout-flow.tsx`: SWR key includes `destinationId` and sorted cart signature (`variantId:quantity`), resets courier when invalid or missing, ignores stale responses.
+  - Derive client IP for rate limiting strictly from hosting platform's trusted headers.
+  - Comprehensive unit tests: env refinements, weight floor/packaging, partial 422 resilience, cache keys/negative caching, and adapter fixtures.
 - **Stage 3: Catalog & Cart v2**:
   - Implement `src/modules/catalog/*` (`getProducts`, `getProductBySlug`, `getCartItems`).
   - Bump cart to `jpsco-cart-v2` (`{ variantId, quantity }`).
   - Wire `/produk` and `/produk/[slug]` to real database queries.
-- **Stage 4: Checkout & Vouchers**:
-  - Implement `src/modules/vouchers/*` (`validateVoucher`) and `/api/vouchers/validate`.
-  - Implement `src/modules/checkout/*` (`createCheckout`) and `/api/checkout`.
-  - Wire `CheckoutFlow` component to real API endpoints, mandatory email, numeric destination ID, and store `{ orderNumber, phone }` in `sessionStorage`.
-- **Stage 5: Payments, Webhooks & Tracking**:
-  - Implement `src/modules/payments/*` (Komerce client, webhook signature verifier, idempotency handler, status sync).
-  - Implement routes `/api/webhooks/payment`, `/api/orders/[number]`, `/api/orders/[number]/sync`, `/api/orders/[number]/pay`, `/api/cron/reconcile`, `/api/cron/expire`.
-  - Wire `/pembayaran/[orderId]`, `/pesanan/[orderId]`, `/lacak-pesanan` to `GET /api/orders/[number]?phone=`.
-- **Stage 6: Admin Panel (Supabase Auth)**:
-  - Wire admin layout and pages to real Supabase Auth and database tables.
+- **Stage 4: Checkout & Payments (Creation Side Only)**:
+  - Migration `20260518000006_order_idempotency.sql`: add `orders.idempotency_key uuid UNIQUE (nullable)`, update `create_order` to accept `p_idempotency_key uuid default null`, return existing order id on conflict/unique_violation.
+  - Payments domain: `PaymentMethod`, `PaymentStatus` (pending|paid|expired|canceled), `canPay(order, now)` pure business rules, minimum amount, QRIS 5-minute rule, VA $\ge 3600\text{s}$ order life rule.
+  - Module boundaries: payments never reads order tables; checkout constructs `PaymentOrderDto` and passes it to payments. `payments` does not import `checkout`.
+  - Stored compensation: gateway cancel + `expire_order('cancelled')` if payment record save fails; `expire_order` failure logged and surfaced; document gateway timeout risk in README.
+  - Checkout use cases: `createCheckout(input)` with idempotency key, shipping re-pricing, atomic Postgres order creation, payment creation, compensation rollback. `regenerateOrderPayment` for re-paying an order (capped at max 5 attempts).
+  - Rate limiting per IP on `/api/checkout`, `/api/orders/*`, `/api/orders/*/pay`, `/api/payment/methods` using platform-trusted IP.
+  - Frontend: checkout email required, dynamic payment methods, `/pembayaran/[number]` with phone verification fallback for guests without sessionStorage credentials, server-synchronized countdown, local SVG QR via `qrcode` package, hide/disable sync button until Stage 5.
+  - Security: phone normalization in `shared/lib/phone`, buyer DTO omits `provider_ref`, raw gateway response, and buyer phone.
+  - Testing: idempotency double-submit, concurrent same-key, compensation rollback, VA near expiry, 5-attempt cap, phone normalization table test, buyer DTO sanitation, Komerce adapter fixtures.
+- **Stage 5: Payments Confirmation, Webhooks & Status Sync (Approved with 9 Changes)**:
+  1. **Webhook Race Handling**:
+     - Signature-valid callback implies a status change.
+     - If `applyPaymentStatus(fresh)` returns `PENDING`, sleep ~3.1s and re-check once.
+     - If still `PENDING`, return 500 so gateway retries. Never answer 200 for "valid callback, nothing changed".
+  2. **Order Expiry Application Use Case (`expireStaleOrders`)**:
+     - Replaces bare SQL cron with `expireStaleOrders(limit, timeBudgetMs)`: for each stale order (`pending_payment` with `expires_at < now()`), first refresh pending payments via `applyPaymentStatus(fresh)`. Only if order remains `pending_payment` afterwards, call `expire_order('expired')`.
+     - Postgres `expire_stale_orders()` SQL remains a documented fallback.
+     - Cron execution order: reconcile first, then expire.
+  3. **Throttling via Database**:
+     - New migration `supabase/migrations/20260518000007_payment_last_checked.sql`: adds `payments.last_checked_at timestamptz`.
+     - 3-second per-payment throttle is strictly enforced from `payments.last_checked_at`, not memory cache.
+     - If throttled or if gateway rate-limits (HTTP 429), `syncOrderPayments` returns stored state + `retryAfterSeconds` with HTTP 200 (never 5xx).
+     - Reconcile pending payments queries ordered by `last_checked_at ASC NULLS FIRST` so checks rotate evenly.
+  4. **Cron Runner Hardening**:
+     - Export `maxDuration = 60` on route. Add strict time budget (~8s stop starting new checks) and batch limit.
+     - README documents runner options (External scheduler calling route with `CRON_SECRET`, Vercel Cron, Supabase `pg_cron`) and states the primary runner without claiming unachievable frequency.
+  5. **Clean Module Boundaries**:
+     - `payments` defines port `OrderSettlement { getOrderState(orderId), markPaid(orderId, amount, paymentId) }` in `application/ports.ts`.
+     - Adapter `SupabaseOrderSettlement` implemented in `checkout/infrastructure`, exported through checkout `index.ts`, wired in `container.ts`.
+     - `payments` never imports checkout and never joins order tables.
+  6. **Buyer Visibility for Late Payments**:
+     - If a payment is `paid` but order is `expired` or `cancelled`, order DTO exposes `paymentNeedsAttention: true`.
+     - UI displays banner: *"Pembayaran diterima setelah pesanan kedaluwarsa, hubungi JPSCO via WhatsApp"* with direct WhatsApp link.
+     - Structured error log emitted with `orderNumber` and `paymentId` whenever `needs_manual_refund` is set.
+  7. **Hardening**:
+     - Cap webhook body size to 64 KB before hashing/storing.
+     - Store event in `webhook_events` ONLY after signature verifies.
+     - Enforce `CRON_SECRET` minimum 32 chars in `env.ts`. Constant-time compare using `crypto.timingSafeEqual` and reject if unset/short.
+     - Route config: `export const dynamic = 'force-dynamic'`.
+     - Document in README that callbacks have no timestamp (replay possible) and why this is safe (status API is always consulted as source of truth).
+  8. **Optional Polling in Frontend**:
+     - While `/pembayaran/[orderId]` is open and order is `pending_payment`, poll sync endpoint every 10s (stops on terminal status, pauses when tab is hidden, respects DB throttle).
+  9. **Critical Unit & Integration Tests**:
+     - Valid callback + PENDING triggers re-check then 500.
+     - Refresh-before-expire: order paid 1 minute before expiry is not expired by cron.
+     - DB-backed throttle via `last_checked_at`.
+     - Gateway rate-limit returns 200 with `retryAfterSeconds`.
+     - Oversized webhook body (>64 KB) rejected.
+     - Unset/short `CRON_SECRET` rejects all calls.
+     - Reconcile respects batch limit, time budget, and rotates checks.
+     - Buyer DTO flag `paymentNeedsAttention` and UI notification.
+- **Stage 6: Split into 6a, 6b, and 6c**:
+
+  ### Stage 6a: Voucher Preview & Cart Wiring (Current Target)
+  1. **Single Source of Truth in SQL**:
+     - New migration `supabase/migrations/20260518000008_voucher_discount_function.sql`.
+     - Function `calculate_voucher_discount(p_voucher_code text, p_subtotal int, p_for_update boolean default false)` returns `table(voucher_id uuid, code text, discount int, subtotal int, total int, min_purchase int)`.
+     - Shared by `create_order` and voucher preview via RPC.
+     - `create_order` updated to use `calculate_voucher_discount`, retaining Stage 4 idempotency key `p_idempotency_key uuid default null` and re-applying `REVOKE ALL / GRANT EXECUTE TO service_role`.
+     - Pure TypeScript domain calculation `calculateVoucherDiscount` retained for domain logic with a parity test guaranteeing identical results against SQL calculations.
+  2. **Domain Enum**:
+     - Domain voucher type strictly uses `'fixed'` (matching DB enum `discount_type ('percent', 'fixed')`), never `'nominal'`. Presentation labels ("Nominal") handled at UI boundary only.
+  3. **Voucher Preview Use Case (`previewVoucher`)**:
+     - Validates voucher code and cart items.
+     - Authoritative subtotal calculated on server from Catalog repository database prices (never trusting client item prices).
+     - Calls SQL RPC `calculate_voucher_discount(code, subtotal, false)` without consuming quota or locking rows.
+     - Error mapping: returns identical generic error for unknown, inactive, expired, not-yet-started, or quota-exhausted codes (`'Kode voucher tidak valid atau sudah tidak berlaku.'`). Specific message only for minimum purchase constraint (`'Belanja minimum Rp... belum terpenuhi untuk voucher ini.'`).
+  4. **HTTP Route & Rate Limiting**:
+     - `POST /api/vouchers/preview`: rate limited via `MemoryRateLimiter(15, 60_000)` per client IP.
+     - Validates payload with Zod `{ code: string, items: Array<{ variantId: string, quantity: number }> }`.
+  5. **Cart Wiring**:
+     - `src/components/cart-surfaces.tsx`: replaces hardcoded stubs (`JPSCO10`, `HEMAT20K`) with live calls to `/api/vouchers/preview`.
+     - Invalidation & auto-re-preview: whenever cart items change (item added, removed, or quantity altered), the applied voucher is automatically re-previewed against the new cart; if minimum purchase is no longer met, the voucher is cleared with an appropriate notification message.
+
+  ### Stage 6b: Admin Auth, Core Shell, Orders & Manual Refunds (Next)
+  1. **Security & Authentication**:
+     - `requireAdmin()` helper on server checking `auth.getUser()` (never `getSession()`) and `profiles.role === 'admin'`. Every `/api/admin/*` handler calls `requireAdmin()`.
+     - Middleware covers `/admin` for UX redirects; admin layout and API handlers enforce checks independently.
+     - Mutating handlers verify `Origin` header. Responses send `Cache-Control: no-store` and `dynamic = 'force-dynamic'`.
+     - Login shows one generic error for wrong password or non-admin users. Expired sessions redirect to `/admin/login`.
+     - Disable public sign-up. Script `scripts/create-admin.ts` using `supabase.auth.admin.createUser` prompting credentials in terminal.
+     - Minimal audit log table (`audit_logs`: `actor_id`, `action`, `entity`, `entity_id`, `detail jsonb`, `created_at`).
+  2. **Order Management & Concurrency**:
+     - SQL function `admin_transition_order(order_id, expected_status, new_status, tracking_number)` with optimistic concurrency (`WHERE status = expected_status`). Race collision returns 409.
+     - Allowed transitions: `paid -> processing`, `processing -> shipped` (requires non-empty trimmed tracking number), `shipped -> completed`, `pending_payment -> cancelled`.
+     - `pending_payment -> cancelled` invokes `expire_order(id, 'cancelled')` and triggers best-effort gateway VA cancellation. `paid -> cancelled` removed/documented.
+     - Tracking number correction permitted while order is in `shipped` status. Existing DB trigger logs to `order_status_history`.
+  3. **Manual Refund List**:
+     - Migration adding `payments.refunded_at` and `payments.refund_note`.
+     - Use case `markRefunded(paymentId, note)`.
+     - List filters `needs_manual_refund = true AND refunded_at IS NULL` with order number, amount, buyer contact.
+  4. **Dashboard**:
+     - Zero-fills missing days in 30-day series from `v_sales_daily`.
+     - Revenue explicitly defined as `subtotal - discount` (shipping shown separately). "Needs processing" = status `paid`.
+
+  ### Stage 6c: Catalog Admin & Voucher CRUD (Final)
+  1. **Atomic Product Creation & 30-Product Limit**:
+     - SQL transaction `admin_create_product(jsonb)` atomically creating product, variants, and images.
+     - 30-product cap enforced with lock inside SQL function against non-archived products.
+  2. **Soft Archive vs. Hard Delete**:
+     - Products/variants referenced by `order_items` are archived (`is_active = false`, excluded from count), never hard-deleted.
+     - Vouchers with `used_count > 0` are deactivated, never hard-deleted.
+  3. **Stock Concurrency**:
+     - Stock changes via `adjust_stock(variantId, delta)` or write-with-expected-value returning 409 on mismatch.
+  4. **Image Uploads**:
+     - Signed upload URLs to `product-images` bucket. UUID paths, MIME types restricted to JPEG/PNG/WebP (no SVG), file size limit, registered in DB only after storage upload confirmation.
+  5. **Voucher Validation**:
+     - Strict validation: `percent <= 100`, `ends_at > starts_at`, `max_discount` percent-only, `quota >= used_count`.
 
 ---
 
 > [!IMPORTANT]
-> **Status**: The plan is updated with all corrections and answers. No application code has been altered.
-> Awaiting your final confirmation to begin **Stage 0** (`src/` migration).
+> **Status**: Stage 5 completed. Stage 6 split into 6a, 6b, and 6c per approved user directives.
+> **Current Execution**: Implementing Stage 6a (Voucher preview + cart wiring) only.

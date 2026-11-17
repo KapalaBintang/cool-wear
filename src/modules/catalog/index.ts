@@ -8,6 +8,7 @@ export * from './application/list-products'
 export * from './application/get-product-by-slug'
 export * from './application/list-categories'
 export * from './application/get-cart-items'
+export * from './application/get-variant-weights'
 
 // Contracts
 export * from './contracts'

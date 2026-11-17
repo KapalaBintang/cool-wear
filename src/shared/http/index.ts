@@ -60,6 +60,28 @@ export function parseQuery<T>(req: Request, schema: ZodSchema<T>): T {
   return result.data
 }
 
+/**
+ * Derives client IP address strictly from hosting platform's trusted edge headers.
+ * Never trusts raw, spoofable x-forwarded-for directly.
+ * Priority:
+ * 1. cf-connecting-ip (Cloudflare edge)
+ * 2. x-real-ip (Nginx / Vercel edge)
+ * 3. x-vercel-forwarded-for
+ * 4. Fallback to '127.0.0.1'
+ */
+export function getClientIp(req: Request): string {
+  const cfIp = req.headers.get('cf-connecting-ip')
+  if (cfIp) return cfIp.trim()
+
+  const realIp = req.headers.get('x-real-ip')
+  if (realIp) return realIp.trim()
+
+  const vercelIp = req.headers.get('x-vercel-forwarded-for')
+  if (vercelIp) return vercelIp.split(',')[0].trim()
+
+  return '127.0.0.1'
+}
+
 export type RouteHandler = (
   req: Request,
   context: { params?: Promise<Record<string, string | string[]>> } & RequestContext

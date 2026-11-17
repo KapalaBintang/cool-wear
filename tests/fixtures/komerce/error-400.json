@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "code": 400,
+    "message": "Amount must be at least 10000",
+    "status": "bad_request"
+  }
+}

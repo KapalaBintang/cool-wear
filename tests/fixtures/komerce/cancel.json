@@ -1,0 +1,11 @@
+{
+  "meta": {
+    "code": 200,
+    "message": "Payment cancelled",
+    "status": "success"
+  },
+  "data": {
+    "payment_id": "KOM-PAY-VA-12345",
+    "status": "CANCELED"
+  }
+}

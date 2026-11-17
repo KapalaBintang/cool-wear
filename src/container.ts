@@ -1,14 +1,198 @@
+import { publicEnv, serverEnv } from '@/shared/config/env'
+import { MemoryCache } from '@/shared/infra/cache/memory-cache'
+import { supabaseAdmin } from '@/shared/infra/supabase/admin'
 import { SupabaseCatalogRepository } from '@/modules/catalog/infrastructure/supabase-catalog-repository'
 import {
   listProducts as listProductsUseCase,
   getProductBySlug as getProductBySlugUseCase,
   listCategories as listCategoriesUseCase,
   getCartItems as getCartItemsUseCase,
+  getVariantWeights as getVariantWeightsUseCase,
   type ProductFilterCriteria,
 } from '@/modules/catalog'
+import {
+  RajaOngkirClient,
+  MockShippingRateProvider,
+  searchDestinations as searchDestinationsUseCase,
+  quoteShipping as quoteShippingUseCase,
+  verifyShippingOption as verifyShippingOptionUseCase,
+  Weight,
+  type CartWeightReader,
+  type ShippingRateProvider,
+  type DestinationSearch,
+} from '@/modules/shipping'
+import {
+  KomercePaymentGateway,
+  SupabasePaymentRepository,
+  SupabaseWebhookEventRepository,
+  createListPaymentMethods,
+  createCreatePaymentForOrder,
+  createApplyPaymentStatus,
+  createHandleWebhook,
+  createReconcilePendingPayments,
+  createSyncPaymentsForOrder,
+  createRefreshPaymentsForOrder,
+  type ApplyPaymentStatusOpts,
+  type ReconcileParams,
+} from '@/modules/payments'
+import {
+  SupabaseOrderRepository,
+  SupabaseOrderSettlement,
+  createCreateCheckout,
+  createRegenerateOrderPayment,
+  createGetOrderForBuyer,
+  createSyncOrderPayments,
+  createExpireStaleOrders,
+  type SyncOrderPaymentsInput,
+  type ExpireStaleOrdersParams,
+} from '@/modules/checkout'
+import {
+  SupabaseVoucherRepository,
+  createPreviewVoucher,
+  type PreviewVoucherInput,
+} from '@/modules/vouchers'
 
 // Composition root: single place where adapters wire into use cases.
 const catalogRepository = new SupabaseCatalogRepository()
+
+// Shipping adapters
+const shippingCache = new MemoryCache()
+
+const isLiveShipping = serverEnv.SHIPPING_MODE === 'live'
+const rajaOngkirClient = isLiveShipping
+  ? new RajaOngkirClient({
+      apiKey: serverEnv.RAJAONGKIR_SHIPPING_KEY,
+      originId: serverEnv.RAJAONGKIR_ORIGIN_ID,
+    })
+  : null
+const mockShippingProvider = new MockShippingRateProvider()
+
+const rateProvider: ShippingRateProvider = rajaOngkirClient ?? mockShippingProvider
+const destinationSearch: DestinationSearch = rajaOngkirClient ?? mockShippingProvider
+const defaultCouriers = ['jne', 'jnt', 'sicepat']
+
+// Cross-module CartWeightReader wired via Catalog public use case
+const cartWeightReader: CartWeightReader = {
+  async getCartWeight(items) {
+    const variantIds = items.map((item) => item.variantId)
+    const weightMap = await getVariantWeightsUseCase(catalogRepository, variantIds)
+
+    const packagingGram = serverEnv.PACKAGING_WEIGHT_GRAM || 0
+    let totalGram = packagingGram
+
+    for (const item of items) {
+      const entry = weightMap.get(item.variantId)
+      if (entry) {
+        totalGram += entry.weightGram * item.quantity
+      }
+    }
+
+    // Weight value object enforces minimum 100g floor
+    return Weight.fromGrams(totalGram)
+  },
+}
+
+// Payment adapters & use cases
+const paymentCache = new MemoryCache()
+const adminClient = supabaseAdmin()
+const komerceGateway = new KomercePaymentGateway({
+  apiKey: serverEnv.RAJAONGKIR_PAYMENT_KEY,
+  paymentEnv: serverEnv.PAYMENT_ENV,
+})
+const paymentRepository = new SupabasePaymentRepository(adminClient)
+const webhookEventRepository = new SupabaseWebhookEventRepository(adminClient)
+
+// Checkout adapters
+const orderRepository = new SupabaseOrderRepository(adminClient)
+const orderSettlement = new SupabaseOrderSettlement(adminClient)
+
+const listPaymentMethodsUseCase = createListPaymentMethods({
+  gateway: komerceGateway,
+  cache: paymentCache,
+})
+
+const createPaymentForOrderUseCase = createCreatePaymentForOrder({
+  gateway: komerceGateway,
+  repository: paymentRepository,
+  siteUrl: publicEnv.NEXT_PUBLIC_SITE_URL,
+  callbackApiKey: serverEnv.PAYMENT_CALLBACK_API_KEY,
+})
+
+const applyPaymentStatusUseCase = createApplyPaymentStatus({
+  gateway: komerceGateway,
+  paymentRepo: paymentRepository,
+  orderSettlement,
+})
+
+const handleWebhookUseCase = createHandleWebhook({
+  callbackApiKey: serverEnv.PAYMENT_CALLBACK_API_KEY,
+  webhookRepo: webhookEventRepository,
+  applyPaymentStatus: applyPaymentStatusUseCase,
+})
+
+const reconcilePendingPaymentsUseCase = createReconcilePendingPayments({
+  paymentRepo: paymentRepository,
+  applyPaymentStatus: applyPaymentStatusUseCase,
+})
+
+const syncPaymentsForOrderUseCase = createSyncPaymentsForOrder({
+  paymentRepo: paymentRepository,
+  applyPaymentStatus: applyPaymentStatusUseCase,
+})
+
+const refreshPaymentsForOrderUseCase = createRefreshPaymentsForOrder({
+  paymentRepo: paymentRepository,
+  applyPaymentStatus: applyPaymentStatusUseCase,
+})
+
+// Checkout use cases
+const createCheckoutUseCase = createCreateCheckout({
+  orderRepo: orderRepository,
+  verifyShippingOption: (input) =>
+    verifyShippingOptionUseCase({ rateProvider, cartWeightReader }, input),
+  createPaymentForOrder: createPaymentForOrderUseCase,
+})
+
+const regenerateOrderPaymentUseCase = createRegenerateOrderPayment({
+  orderRepo: orderRepository,
+  createPaymentForOrder: createPaymentForOrderUseCase,
+})
+
+const getOrderForBuyerUseCase = createGetOrderForBuyer({
+  orderRepo: orderRepository,
+})
+
+const syncOrderPaymentsUseCase = createSyncOrderPayments({
+  orderRepo: orderRepository,
+  syncPaymentsForOrder: syncPaymentsForOrderUseCase,
+})
+
+const expireStaleOrdersUseCase = createExpireStaleOrders({
+  orderRepo: orderRepository,
+  refreshPaymentsForOrder: refreshPaymentsForOrderUseCase,
+})
+
+// Voucher adapters & use cases
+const voucherRepository = new SupabaseVoucherRepository(adminClient)
+const voucherSubtotalCalculator = async (items: Array<{ variantId: string; quantity: number }>) => {
+  const variantIds = items.map((i) => i.variantId)
+  const cartItems = await getCartItemsUseCase(catalogRepository, variantIds)
+  const itemMap = new Map(cartItems.map((ci) => [ci.variant.id, ci]))
+
+  let subtotal = 0
+  for (const item of items) {
+    const found = itemMap.get(item.variantId)
+    if (found && found.product.isActive) {
+      subtotal += found.product.price * item.quantity
+    }
+  }
+  return subtotal
+}
+
+const previewVoucherUseCase = createPreviewVoucher({
+  voucherRepo: voucherRepository,
+  calculateSubtotal: voucherSubtotalCalculator,
+})
 
 export const container = {
   catalog: {
@@ -20,5 +204,55 @@ export const container = {
       listCategoriesUseCase(catalogRepository),
     getCartItems: (variantIds: string[]) =>
       getCartItemsUseCase(catalogRepository, variantIds),
+    getVariantWeights: (variantIds: string[]) =>
+      getVariantWeightsUseCase(catalogRepository, variantIds),
+  },
+  shipping: {
+    searchDestinations: (query: string) =>
+      searchDestinationsUseCase({ destinationSearch, cache: shippingCache }, query),
+    quoteShipping: (input: {
+      destinationId: number
+      items: Array<{ variantId: string; quantity: number }>
+      couriers?: string[]
+    }) =>
+      quoteShippingUseCase(
+        {
+          rateProvider,
+          cartWeightReader,
+          cache: shippingCache,
+          originId: serverEnv.RAJAONGKIR_ORIGIN_ID,
+          couriers: defaultCouriers,
+        },
+        input,
+      ),
+    verifyShippingOption: (input: {
+      destinationId: number
+      items: Array<{ variantId: string; quantity: number }>
+      courier: string
+      service: string
+    }) =>
+      verifyShippingOptionUseCase({ rateProvider, cartWeightReader }, input),
+  },
+  payments: {
+    listMethods: () => listPaymentMethodsUseCase(),
+    createPaymentForOrder: createPaymentForOrderUseCase,
+    applyPaymentStatus: (paymentRef: string, opts?: ApplyPaymentStatusOpts) =>
+      applyPaymentStatusUseCase(paymentRef, opts),
+    handleWebhook: (rawBody: string, signatureHeader?: string | null) =>
+      handleWebhookUseCase(rawBody, signatureHeader),
+    reconcilePendingPayments: (params?: ReconcileParams) =>
+      reconcilePendingPaymentsUseCase(params),
+  },
+  checkout: {
+    createCheckout: createCheckoutUseCase,
+    regenerateOrderPayment: regenerateOrderPaymentUseCase,
+    getOrderForBuyer: getOrderForBuyerUseCase,
+    syncOrderPayments: (input: SyncOrderPaymentsInput) =>
+      syncOrderPaymentsUseCase(input),
+    expireStaleOrders: (params?: ExpireStaleOrdersParams) =>
+      expireStaleOrdersUseCase(params),
+  },
+  vouchers: {
+    previewVoucher: (input: PreviewVoucherInput) => previewVoucherUseCase(input),
   },
 }

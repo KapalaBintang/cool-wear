@@ -9,7 +9,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "find-destination": "node --experimental-strip-types scripts/find-destination-id.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",
@@ -22,6 +23,7 @@
     "cn": "^0.5.2",
     "lucide-react": "^1.16.0",
     "next": "16.4.3",
+    "qrcode": "^1.5.4",
     "react": "^19",
     "react-dom": "^19",
     "react-hook-form": "^7.92.0",
@@ -36,6 +38,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.3",
     "@types/node": "^24",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10.15.0",

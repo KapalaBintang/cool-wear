@@ -1,0 +1,49 @@
+{
+  "meta": {
+    "code": 200,
+    "message": "Success",
+    "status": "success"
+  },
+  "data": [
+    {
+      "payment_type": "qris",
+      "display_name": "QRIS",
+      "bank_code": "",
+      "logo_url": "https://cdn.komerce.id/qris.png",
+      "min_amount": 10000,
+      "max_amount": 10000000
+    },
+    {
+      "payment_type": "va",
+      "display_name": "Virtual Account BCA",
+      "bank_code": "BCA",
+      "logo_url": "https://cdn.komerce.id/bca.png",
+      "min_amount": 10000,
+      "max_amount": 50000000
+    },
+    {
+      "payment_type": "va",
+      "display_name": "Virtual Account Mandiri",
+      "bank_code": "MANDIRI",
+      "logo_url": "https://cdn.komerce.id/mandiri.png",
+      "min_amount": 10000,
+      "max_amount": 50000000
+    },
+    {
+      "payment_type": "va",
+      "display_name": "Virtual Account BNI",
+      "bank_code": "BNI",
+      "logo_url": "https://cdn.komerce.id/bni.png",
+      "min_amount": 10000,
+      "max_amount": 50000000
+    },
+    {
+      "payment_type": "va",
+      "display_name": "Virtual Account BRI",
+      "bank_code": "BRI",
+      "logo_url": "https://cdn.komerce.id/bri.png",
+      "min_amount": 10000,
+      "max_amount": 50000000
+    }
+  ]
+}

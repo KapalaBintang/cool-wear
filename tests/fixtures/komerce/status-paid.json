@@ -1,0 +1,15 @@
+{
+  "meta": {
+    "code": 200,
+    "message": "Payment status retrieved",
+    "status": "success"
+  },
+  "data": {
+    "payment_id": "KOM-PAY-VA-12345",
+    "order_id": "JPS-20260518-0001",
+    "amount": 150000,
+    "merchant_receives": 145560,
+    "status": "PAID",
+    "paid_at": "2026-11-17T10:15:30Z"
+  }
+}

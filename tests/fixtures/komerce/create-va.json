@@ -1,0 +1,19 @@
+{
+  "meta": {
+    "code": 200,
+    "message": "Payment created successfully",
+    "status": "success"
+  },
+  "data": {
+    "payment_id": "KOM-PAY-VA-12345",
+    "payment_url": "https://sandbox.komerce.id/pay/KOM-PAY-VA-12345",
+    "va_number": "88081234567890",
+    "bank_code": "BCA",
+    "bank_name": "Bank Central Asia",
+    "qr_string": null,
+    "amount": 150000,
+    "status": "PENDING",
+    "expired_at": "2026-11-18T10:00:00Z",
+    "created_at": "2026-11-17T10:00:00Z"
+  }
+}

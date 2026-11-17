@@ -1,0 +1,25 @@
+{
+  "meta": {
+    "message": "Success Calculate Domestic Cost",
+    "code": 200,
+    "status": "success"
+  },
+  "data": [
+    {
+      "name": "Jalur Nugraha Ekakurir (JNE)",
+      "code": "jne",
+      "service": "REG",
+      "description": "Layanan Reguler",
+      "cost": 10000,
+      "etd": "1-2"
+    },
+    {
+      "name": "Jalur Nugraha Ekakurir (JNE)",
+      "code": "jne",
+      "service": "OKE",
+      "description": "Ongkos Kirim Ekonomis",
+      "cost": 8000,
+      "etd": "2-3"
+    }
+  ]
+}

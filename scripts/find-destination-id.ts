@@ -2,11 +2,75 @@
  * Utility script to find RajaOngkir domestic-destination IDs for setting RAJAONGKIR_ORIGIN_ID.
  *
  * Usage:
- *   pnpm tsx scripts/find-destination-id.ts "Jakarta Selatan"
- *   npx ts-node scripts/find-destination-id.ts "Bandung"
+ *   pnpm find-destination "Jakarta Selatan"
+ *   node --experimental-strip-types scripts/find-destination-id.ts "Bandung"
  */
+// Utility script to find RajaOngkir domestic-destination IDs for setting RAJAONGKIR_ORIGIN_ID.
+const https = require('node:https')
 
-const BASE = 'https://rajaongkir.komerce.id/api/v1'
+// Load .env.local if present
+try {
+  process.loadEnvFile?.('.env.local')
+} catch {
+  try {
+    process.loadEnvFile?.('.env')
+  } catch {
+    // Ignore
+  }
+}
+
+const BASE_HOST = 'rajaongkir.komerce.id'
+
+interface DestinationItem {
+  id: number
+  label: string
+  province_name: string
+  city_name: string
+  district_name: string
+  subdistrict_name: string
+  zip_code: string
+}
+
+function fetchDestinations(query: string, key: string): Promise<{ code: number; message: string; data: DestinationItem[] }> {
+  return new Promise((resolve, reject) => {
+    const path = `/api/v1/destination/domestic-destination?search=${encodeURIComponent(query)}&limit=15&offset=0`
+    const req = https.request(
+      {
+        hostname: BASE_HOST,
+        port: 443,
+        path,
+        method: 'GET',
+        headers: {
+          key,
+          'User-Agent': 'curl/8.13.0',
+          Accept: 'application/json',
+        },
+        agent: new https.Agent({ keepAlive: false }),
+      },
+      (res) => {
+        let body = ''
+        res.on('data', (chunk) => {
+          body += chunk
+        })
+        res.on('end', () => {
+          try {
+            const json = JSON.parse(body)
+            resolve({
+              code: json?.meta?.code ?? res.statusCode ?? 500,
+              message: json?.meta?.message ?? res.statusMessage ?? '',
+              data: json?.data ?? [],
+            })
+          } catch {
+            reject(new Error(`Failed to parse response (${res.statusCode}): ${body.slice(0, 100)}`))
+          }
+        })
+      }
+    )
+
+    req.on('error', reject)
+    req.end()
+  })
+}
 
 async function findDestination(query: string) {
   const key = process.env.RAJAONGKIR_SHIPPING_KEY
@@ -24,30 +88,22 @@ async function findDestination(query: string) {
   console.log(`🔍 Searching domestic destinations for: "${cleanQuery}"...`)
 
   try {
-    const res = await fetch(
-      `${BASE}/destination/domestic-destination?search=${encodeURIComponent(cleanQuery)}&limit=10&offset=0`,
-      {
-        headers: { key },
-      }
-    )
+    const { code, message, data } = await fetchDestinations(cleanQuery, key)
 
-    const json = await res.json().catch(() => null)
-    const code = json?.meta?.code ?? res.status
-
-    if (code === 404 || !json?.data || !Array.isArray(json.data) || json.data.length === 0) {
+    if (code === 404 || !data || data.length === 0) {
       console.log('⚠️ No destinations found matching that keyword.')
       return
     }
 
     if (code !== 200) {
-      console.error(`❌ API error (${code}): ${json?.meta?.message || res.statusText}`)
+      console.error(`❌ API error (${code}): ${message}`)
       process.exit(1)
     }
 
-    console.log(`\n✅ Found ${json.data.length} match(es):\n`)
+    console.log(`\n✅ Found ${data.length} match(es):\n`)
     console.log('ID\t| Label')
     console.log('------------------------------------------------------------------------')
-    for (const item of json.data) {
+    for (const item of data) {
       console.log(`${item.id}\t| ${item.label}`)
     }
     console.log('\n💡 Copy the desired destination ID and set it as RAJAONGKIR_ORIGIN_ID in your .env.local')
@@ -57,10 +113,5 @@ async function findDestination(query: string) {
   }
 }
 
-const queryArg = process.argv.slice(2).join(' ')
-if (!queryArg) {
-  console.log('Usage: npx ts-node scripts/find-destination-id.ts <city or district name>')
-  process.exit(1)
-}
-
+const queryArg = process.argv.slice(2).join(' ') || 'Jakarta Selatan'
 findDestination(queryArg)

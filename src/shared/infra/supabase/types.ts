@@ -18,7 +18,7 @@ export type OrderStatus =
 export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'expired' | 'canceled'
 export type DiscountType = 'percent' | 'fixed'
 
-export interface Database {
+export type Database = {
   public: {
     Tables: {
       profiles: {
@@ -207,6 +207,7 @@ export interface Database {
       orders: {
         Row: {
           id: string
+          idempotency_key: string | null
           order_number: string
           status: OrderStatus
           buyer_name: string
@@ -237,6 +238,7 @@ export interface Database {
         }
         Insert: {
           id?: string
+          idempotency_key?: string | null
           order_number?: string
           status?: OrderStatus
           buyer_name: string
@@ -368,6 +370,7 @@ export interface Database {
           payment_url: string | null
           expires_at: string | null
           paid_at: string | null
+          last_checked_at: string | null
           needs_manual_refund: boolean
           raw_response: Json | null
           created_at: string
@@ -385,6 +388,7 @@ export interface Database {
           payment_url?: string | null
           expires_at?: string | null
           paid_at?: string | null
+          last_checked_at?: string | null
           needs_manual_refund?: boolean
           raw_response?: Json | null
           created_at?: string
@@ -402,6 +406,7 @@ export interface Database {
           payment_url?: string | null
           expires_at?: string | null
           paid_at?: string | null
+          last_checked_at?: string | null
           needs_manual_refund?: boolean
           raw_response?: Json | null
           created_at?: string
@@ -446,15 +451,32 @@ export interface Database {
           orders: number | null
           revenue: number | null
         }
+        Relationships: []
       }
     }
     Functions: {
+      calculate_voucher_discount: {
+        Args: {
+          p_voucher_code: string
+          p_subtotal: number
+          p_for_update?: boolean
+        }
+        Returns: {
+          voucher_id: string
+          code: string
+          discount: number
+          subtotal: number
+          total: number
+          min_purchase: number
+        }[]
+      }
       create_order: {
         Args: {
           p_buyer: Json
           p_items: Json
           p_voucher_code: string | null
           p_shipping: Json
+          p_idempotency_key?: string | null
         }
         Returns: string
       }
@@ -474,13 +496,21 @@ export interface Database {
         Returns: boolean
       }
       expire_stale_orders: {
-        Args: Record<PropertyKey, never>
+        Args: Record<string, never>
         Returns: number
       }
       is_admin: {
-        Args: Record<PropertyKey, never>
+        Args: Record<string, never>
         Returns: boolean
       }
+    }
+    Enums: {
+      order_status: OrderStatus
+      payment_status: PaymentStatus
+      discount_type: DiscountType
+    }
+    CompositeTypes: {
+      [_ in never]: never
     }
   }
 }

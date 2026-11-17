@@ -1,0 +1,18 @@
+{
+  "meta": {
+    "message": "Success Get Domestic Destinations",
+    "code": 200,
+    "status": "success"
+  },
+  "data": [
+    {
+      "id": 17473,
+      "label": "GROGOL, GROGOL PETAMBURAN, JAKARTA BARAT, DKI JAKARTA, 11450",
+      "province_name": "DKI JAKARTA",
+      "city_name": "JAKARTA BARAT",
+      "district_name": "GROGOL PETAMBURAN",
+      "subdistrict_name": "GROGOL",
+      "zip_code": "11450"
+    }
+  ]
+}

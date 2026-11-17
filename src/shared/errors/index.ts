@@ -100,6 +100,26 @@ export class TooManyRequestsError extends AppError {
   }
 }
 
+/**
+ * 502 Orphan Payment Error
+ * Thrown when gateway created a payment but saving the record failed.
+ */
+export class OrphanPaymentError extends AppError {
+  readonly statusCode = 502
+  readonly code = 'ORPHAN_PAYMENT_ERROR'
+  readonly providerPaymentId: string
+
+  constructor(
+    message: string,
+    providerPaymentId: string,
+    userMessage = 'Terjadi kesalahan sistem saat menyimpan pembayaran. Transaksi dibatalkan.',
+    details?: unknown
+  ) {
+    super(message, userMessage, details)
+    this.providerPaymentId = providerPaymentId
+  }
+}
+
 export interface FormattedHttpError {
   statusCode: number
   body: {
