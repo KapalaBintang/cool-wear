@@ -1,7 +1,7 @@
 import 'server-only'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, Json } from '@/shared/infra/supabase/types'
-import { ConflictError, NotFoundError, ValidationError } from '@/shared/errors'
+import { ConflictError, NotFoundError, ValidationError, UpstreamError } from '@/shared/errors'
 import type {
   AdminOrderDetail,
   AdminOrderSummary,
@@ -928,7 +928,14 @@ export class SupabaseAdminRepository implements AdminRepository, AuditLogger {
       .createSignedUploadUrl(path)
 
     if (error) {
-      throw new Error(`Failed to create signed upload URL: ${error.message}`)
+      // Supabase storage NOT_FOUND = bucket doesn't exist or path is wrong
+      if (error.message?.toLowerCase().includes('not found') || error.message?.toLowerCase().includes('bucket')) {
+        throw new UpstreamError(
+          `Storage bucket error: ${error.message}`,
+          'Layanan penyimpanan gambar tidak tersedia. Pastikan bucket sudah dikonfigurasi di Supabase.'
+        )
+      }
+      throw new UpstreamError(`Failed to create signed upload URL: ${error.message}`, 'Gagal memproses upload gambar, coba lagi.')
     }
 
     const {

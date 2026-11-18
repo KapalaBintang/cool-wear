@@ -7,11 +7,6 @@ export function createUpdateAdminProduct(repo: AdminRepository, auditLogger?: Au
     input: AdminProductInput & { id: string },
     actorId?: string
   ): Promise<{ id: string }> {
-    const existing = await repo.getProduct(input.id)
-    if (!existing) {
-      throw new NotFoundError('Produk tidak ditemukan.')
-    }
-
     const name = input.name?.trim()
     if (!name) {
       throw new ValidationError('Nama produk wajib diisi.')
@@ -25,20 +20,27 @@ export function createUpdateAdminProduct(repo: AdminRepository, auditLogger?: Au
       throw new ValidationError('Harga coret harus lebih besar atau sama dengan harga jual.')
     }
 
-    const newActive = input.isActive ?? existing.isActive
-    if (newActive && !existing.isActive) {
-      const activeCount = await repo.countActiveProducts()
-      if (activeCount >= MAX_ACTIVE_PRODUCTS) {
-        throw new ConflictError(
-          `Batas maksimum ${MAX_ACTIVE_PRODUCTS} produk aktif telah tercapai. Nonaktifkan produk lain terlebih dahulu.`
-        )
+    // Only check the 30-active-product limit if isActive is explicitly true
+    // (The DB function also enforces this, but we do it here for a friendly message)
+    if (input.isActive === true) {
+      const existing = await repo.getProduct(input.id)
+      if (!existing) {
+        throw new NotFoundError('Produk tidak ditemukan.')
+      }
+      if (!existing.isActive) {
+        const activeCount = await repo.countActiveProducts()
+        if (activeCount >= MAX_ACTIVE_PRODUCTS) {
+          throw new ConflictError(
+            `Batas maksimum ${MAX_ACTIVE_PRODUCTS} produk aktif telah tercapai. Nonaktifkan produk lain terlebih dahulu.`
+          )
+        }
       }
     }
 
+    // repo.updateProduct will throw NotFoundError (P0003) if product doesn't exist in DB
     const result = await repo.updateProduct({
       ...input,
       name,
-      isActive: newActive,
     })
 
     if (auditLogger && actorId) {
