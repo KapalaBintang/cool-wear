@@ -23,6 +23,8 @@ import { mapOrderStatusLabel } from '../domain/types'
 import type { AdminRepository, AuditLogger } from '../application/ports'
 import { zeroFillSalesDaily } from '../application/get-dashboard-stats'
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export class SupabaseAdminRepository implements AdminRepository, AuditLogger {
   constructor(private readonly supabase: SupabaseClient<Database>) {}
 
@@ -491,6 +493,10 @@ export class SupabaseAdminRepository implements AdminRepository, AuditLogger {
   }
 
   async getProduct(id: string): Promise<AdminProductItem | null> {
+    if (!UUID_REGEX.test(id)) {
+      return null
+    }
+
     const { data: row, error } = await this.supabase
       .from('products')
       .select(
@@ -600,6 +606,10 @@ export class SupabaseAdminRepository implements AdminRepository, AuditLogger {
   }
 
   async updateProduct(input: AdminProductInput & { id: string }): Promise<{ id: string }> {
+    if (!UUID_REGEX.test(input.id)) {
+      throw new NotFoundError('Produk tidak ditemukan.')
+    }
+
     const categoryId = await this.resolveCategoryId(input.categoryId ?? input.category)
 
     const payload = {
@@ -636,6 +646,15 @@ export class SupabaseAdminRepository implements AdminRepository, AuditLogger {
       if (error.code === 'P0003') {
         throw new NotFoundError(error.message)
       }
+      if (error.code === 'P0004') {
+        throw new ValidationError(error.message)
+      }
+      if (error.code === '23505') {
+        throw new ConflictError(
+          'Product conflict: ' + error.message,
+          'Data produk atau varian konflik / sudah ada (misalnya slug atau varian ukuran & warna yang sama).'
+        )
+      }
       throw new Error(`Failed to update product: ${error.message}`)
     }
 
@@ -643,6 +662,10 @@ export class SupabaseAdminRepository implements AdminRepository, AuditLogger {
   }
 
   async toggleProductActive(id: string, isActive: boolean): Promise<{ id: string; isActive: boolean }> {
+    if (!UUID_REGEX.test(id)) {
+      throw new NotFoundError('Produk tidak ditemukan.')
+    }
+
     const { data, error } = await this.supabase.rpc('admin_update_product', {
       p_product: { id, isActive } as unknown as Json,
     })
@@ -661,6 +684,10 @@ export class SupabaseAdminRepository implements AdminRepository, AuditLogger {
   }
 
   async deleteProduct(id: string): Promise<{ id: string; action: 'archived' | 'deleted' }> {
+    if (!UUID_REGEX.test(id)) {
+      throw new NotFoundError('Produk tidak ditemukan.')
+    }
+
     const { data, error } = await this.supabase.rpc('admin_delete_product', {
       p_product_id: id,
     })

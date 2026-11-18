@@ -131,7 +131,7 @@ function OrderStatus({ status }: { status: AdminOrder['status'] }) {
   return <StatusBadge tone={tone}>{status}</StatusBadge>
 }
 
-type ProductDraft = { name: string; category: ProductCategory; description: string; material: string; price: number; comparePrice: number | null; images: string[]; variants: Array<{ size: string; color: string; stock: number }> }
+type ProductDraft = { name: string; category: ProductCategory; description: string; material: string; price: number; comparePrice: number | null; images: string[]; variants: Array<{ id?: string; size: string; color: string; stock: number }> }
 const emptyDraft = (): ProductDraft => ({ name: '', category: 'Jersey', description: '', material: '', price: 0, comparePrice: null, images: [], variants: [{ size: 'S', color: 'Hitam', stock: 0 }] })
 function ProductEditor({ initial, onClose, onSave }: { initial?: AdminProduct; onClose: () => void; onSave: (draft: ProductDraft) => void }) {
   const [draft, setDraft] = useState<ProductDraft>(initial ? { name: initial.name, category: initial.category, description: initial.description, material: initial.material, price: initial.price, comparePrice: initial.comparePrice, images: [...initial.images], variants: initial.variants.map(variant => ({ ...variant })) } : emptyDraft())
@@ -194,7 +194,7 @@ export function AdminProducts() {
         })
         if (!res.ok) {
           const err = await res.json().catch(() => null)
-          alert(err?.error?.userMessage || 'Gagal memperbarui produk.')
+          alert(err?.error?.message || err?.error?.userMessage || 'Gagal memperbarui produk.')
           return
         }
         setProducts(current => current.map(product => product.id === editor.item?.id ? { ...product, ...draft, slug: draft.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') } : product))
@@ -210,7 +210,7 @@ export function AdminProducts() {
         })
         if (!res.ok) {
           const err = await res.json().catch(() => null)
-          alert(err?.error?.userMessage || 'Gagal menambahkan produk.')
+          alert(err?.error?.message || err?.error?.userMessage || 'Gagal menambahkan produk.')
           return
         }
         const data = await res.json()
@@ -232,7 +232,7 @@ export function AdminProducts() {
           })
           if (!res.ok) {
             const err = await res.json().catch(() => null)
-            alert(err?.error?.userMessage || 'Gagal mengubah status produk.')
+            alert(err?.error?.message || err?.error?.userMessage || 'Gagal mengubah status produk.')
             return
           }
           setProducts(current => current.map(item => item.id === product.id ? { ...item, isActive: value } : item))
@@ -245,7 +245,7 @@ export function AdminProducts() {
             const res = await fetch(`/api/admin/products/${product.id}`, { method: 'DELETE' })
             if (!res.ok) {
               const err = await res.json().catch(() => null)
-              alert(err?.error?.userMessage || 'Gagal menghapus produk.')
+              alert(err?.error?.message || err?.error?.userMessage || 'Gagal menghapus produk.')
               return
             }
             const data = await res.json()

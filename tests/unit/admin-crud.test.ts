@@ -12,7 +12,7 @@ import {
   createCreateProductImageUploadUrl,
   MAX_ACTIVE_PRODUCTS,
 } from '@/modules/admin'
-import { ConflictError, ValidationError } from '@/shared/errors'
+import { ConflictError, NotFoundError, ValidationError } from '@/shared/errors'
 
 describe('Stage 6c: Admin CRUD (Products, Stock, Images, Vouchers)', () => {
   let repo: InMemoryAdminRepository
@@ -175,6 +175,101 @@ describe('Stage 6c: Admin CRUD (Products, Stock, Images, Vouchers)', () => {
       expect(res2.action).toBe('deleted')
       const p2 = await repo.getProduct(p2Id)
       expect(p2).toBeNull()
+    })
+  })
+
+  describe('updateProduct', () => {
+    it('updates product name, price and images', async () => {
+      const updateProduct = createUpdateAdminProduct(repo, repo)
+      const { id } = await repo.createProduct({
+        name: 'Jersey Lama',
+        description: 'Desc lama',
+        material: 'Bahan',
+        price: 100000,
+        isActive: true,
+        images: ['https://example.com/old.jpg'],
+        variants: [{ id: 'var-upd-1', size: 'M', color: 'Hitam', stock: 10 }],
+      })
+
+      await updateProduct(
+        {
+          id,
+          name: 'Jersey Baru',
+          description: 'Desc baru',
+          material: 'Dry-fit',
+          price: 149000,
+          comparePrice: 149000,
+          weightGram: 300,
+          isActive: true,
+          isNew: true,
+          isBestSeller: false,
+          images: ['https://example.com/new.jpg'],
+          variants: [{ id: 'var-upd-1', size: 'M', color: 'Hitam', stock: 12 }],
+        },
+        actorId
+      )
+
+      const updated = await repo.getProduct(id)
+      expect(updated?.name).toBe('Jersey Baru')
+      expect(updated?.price).toBe(149000)
+      expect(updated?.images).toEqual(['https://example.com/new.jpg'])
+      expect(updated?.variants[0].stock).toBe(12)
+    })
+
+    it('upserts new variant (no id sent) without unique-constraint error', async () => {
+      const updateProduct = createUpdateAdminProduct(repo, repo)
+      const { id } = await repo.createProduct({
+        name: 'Produk Varian',
+        description: 'Desc',
+        material: 'Bahan',
+        price: 100000,
+        isActive: true,
+        images: [],
+        variants: [{ id: 'var-exist-1', size: 'S', color: 'Merah', stock: 5 }],
+      })
+
+      // Send variant without ID — in-memory fake should append new variant, not duplicate
+      await updateProduct(
+        {
+          id,
+          name: 'Produk Varian',
+          description: 'Desc',
+          material: 'Bahan',
+          price: 100000,
+          isActive: true,
+          images: [],
+          variants: [
+            { id: 'var-exist-1', size: 'S', color: 'Merah', stock: 8 },
+            { size: 'L', color: 'Merah', stock: 3 },
+          ],
+        },
+        actorId
+      )
+
+      const updated = await repo.getProduct(id)
+      expect(updated?.variants.length).toBe(2)
+      const sizes = updated!.variants.map((v) => v.size).sort()
+      expect(sizes).toEqual(['L', 'S'])
+      expect(updated?.totalStock).toBe(11)
+    })
+
+    it('throws NotFoundError when product does not exist', async () => {
+      const updateProduct = createUpdateAdminProduct(repo, repo)
+      await expect(
+        updateProduct(
+          {
+            id: 'non-existent-id',
+            name: 'Ghost',
+            description: '',
+            material: '',
+            price: 50000,
+            isActive: false,
+            images: [],
+            variants: [{ size: 'M', color: 'Hitam', stock: 0 }],
+          },
+          actorId
+        )
+      ).rejects.toThrow(NotFoundError)
     })
   })
 

@@ -113,6 +113,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               comparePrice: p.comparePrice,
               images: p.images.length ? p.images : ['https://placehold.co/600x600?text=Produk'],
               variants: p.variants.map((v) => ({
+                id: v.id,
                 size: v.size,
                 color: v.color,
                 stock: v.stock,

@@ -104,7 +104,7 @@ begin
         sort_order
       ) values (
         v_product_id,
-        v_image->>'url',
+        coalesce(v_image->>'url', v_image #>> '{}'),
         coalesce((v_image->>'sortOrder')::int, 0)
       );
     end loop;
@@ -131,7 +131,7 @@ declare
   v_variant_ids uuid[] := array[]::uuid[];
   v_incoming_vid uuid;
 begin
-  v_product_id := (p_product->>'id')::uuid;
+  v_product_id := nullif(p_product->>'id', '')::uuid;
   if v_product_id is null then
     raise exception 'Product ID is required for update.' using errcode = 'P0004';
   end if;
@@ -171,7 +171,16 @@ begin
   -- Upsert variants
   if p_product->'variants' is not null and jsonb_array_length(p_product->'variants') > 0 then
     for v_variant in select * from jsonb_array_elements(p_product->'variants') loop
-      v_incoming_vid := (v_variant->>'id')::uuid;
+      v_incoming_vid := nullif(v_variant->>'id', '')::uuid;
+
+      if v_incoming_vid is null then
+        select id into v_incoming_vid
+        from product_variants
+        where product_id = v_product_id
+          and size = v_variant->>'size'
+          and color = coalesce(nullif(v_variant->>'color', ''), 'Default')
+        limit 1;
+      end if;
 
       if v_incoming_vid is not null and exists (select 1 from product_variants where id = v_incoming_vid and product_id = v_product_id) then
         update product_variants set
@@ -218,7 +227,7 @@ begin
         sort_order
       ) values (
         v_product_id,
-        v_image->>'url',
+        coalesce(v_image->>'url', v_image #>> '{}'),
         coalesce((v_image->>'sortOrder')::int, 0)
       );
     end loop;

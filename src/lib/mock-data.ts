@@ -1,5 +1,5 @@
 export type ProductCategory = "Seragam Anak" | "Jersey" | "Baju Sepak Bola" | "Futsal"
-export type ProductVariant = { size: string; color: string; stock: number }
+export type ProductVariant = { id?: string; size: string; color: string; stock: number }
 export type Product = {
   id: string
   slug: string
