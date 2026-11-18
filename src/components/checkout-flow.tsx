@@ -43,7 +43,7 @@ async function fetchDestinations(query: string): Promise<Destination[]> {
   const res = await fetch(`/api/location/search?q=${encodeURIComponent(query)}`)
   const json = await res.json()
   if (!res.ok) throw new Error(json?.error?.message || 'Gagal mencari lokasi.')
-  return json.data?.results ?? []
+  return json?.results ?? json?.data?.results ?? []
 }
 
 async function fetchShippingCost(
@@ -57,14 +57,14 @@ async function fetchShippingCost(
   })
   const json = await res.json()
   if (!res.ok) throw new Error(json?.error?.message || 'Gagal memuat tarif pengiriman.')
-  return json.data?.options ?? []
+  return json?.options ?? json?.data?.options ?? []
 }
 
 async function fetchPaymentMethods(): Promise<PaymentMethod[]> {
   const res = await fetch('/api/payment/methods')
   const json = await res.json()
   if (!res.ok) throw new Error(json?.error?.message || 'Gagal memuat metode pembayaran.')
-  return json.data ?? []
+  return Array.isArray(json) ? json : json?.data ?? []
 }
 
 export function CheckoutFlow() {
@@ -211,8 +211,9 @@ export function CheckoutFlow() {
     })
       .then((res) => res.json())
       .then((json) => {
-        if (json?.data?.code && typeof json?.data?.discount === 'number') {
-          setAppliedVoucher({ code: json.data.code, discount: json.data.discount })
+        const payload = json?.data ?? json
+        if (payload?.code && typeof payload?.discount === 'number') {
+          setAppliedVoucher({ code: payload.code, discount: payload.discount })
         } else {
           setAppliedVoucher(null)
           try {
@@ -318,8 +319,11 @@ export function CheckoutFlow() {
         throw new Error(errorMsg)
       }
 
-      const checkoutResult = json.data
-      const orderNumber = checkoutResult.orderNumber
+      const checkoutResult = json?.data ?? json
+      const orderNumber = checkoutResult?.orderNumber
+      if (!orderNumber) {
+        throw new Error('Gagal memproses pesanan: nomor pesanan tidak diterima dari server.')
+      }
 
       try {
         window.sessionStorage.removeItem('jpsco-applied-voucher')

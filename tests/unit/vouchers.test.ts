@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createPreviewVoucher, GENERIC_VOUCHER_ERROR } from '@/modules/vouchers/application/preview-voucher'
+import { createGetAvailableVouchers } from '@/modules/vouchers/application/get-available-vouchers'
 import { InMemoryVoucherRepository } from '../fakes/in-memory-voucher-repository'
 import type { VoucherRecord } from '@/modules/vouchers/domain/types'
 
@@ -188,5 +189,152 @@ describe('Stage 6a: Voucher Application Layer (previewVoucher)', () => {
         items: [],
       }),
     ).rejects.toThrow('Keranjang belanja masih kosong.')
+  })
+})
+
+describe('getAvailableVouchers Use Case', () => {
+  function setupAvailable() {
+    const voucherRepo = new InMemoryVoucherRepository()
+
+    const vPercent: VoucherRecord = {
+      id: 'v-pct',
+      code: 'HEMAT10',
+      type: 'percent',
+      value: 10,
+      minPurchase: 50000,
+      maxDiscount: 20000,
+      quota: 100,
+      usedCount: 10,
+      startsAt: null,
+      endsAt: null,
+      isActive: true,
+    }
+
+    const vFixed: VoucherRecord = {
+      id: 'v-fix',
+      code: 'POTONG25K',
+      type: 'fixed',
+      value: 25000,
+      minPurchase: 100000,
+      maxDiscount: null,
+      quota: null,
+      usedCount: 5,
+      startsAt: null,
+      endsAt: null,
+      isActive: true,
+    }
+
+    const vHighMin: VoucherRecord = {
+      id: 'v-high',
+      code: 'MEGA50K',
+      type: 'fixed',
+      value: 50000,
+      minPurchase: 200000,
+      maxDiscount: null,
+      quota: 50,
+      usedCount: 0,
+      startsAt: null,
+      endsAt: null,
+      isActive: true,
+    }
+
+    const vInactive: VoucherRecord = {
+      id: 'v-inact',
+      code: 'OFFCODE',
+      type: 'fixed',
+      value: 10000,
+      minPurchase: 0,
+      maxDiscount: null,
+      quota: 10,
+      usedCount: 0,
+      startsAt: null,
+      endsAt: null,
+      isActive: false,
+    }
+
+    const vExhausted: VoucherRecord = {
+      id: 'v-exh',
+      code: 'HABIS',
+      type: 'fixed',
+      value: 10000,
+      minPurchase: 0,
+      maxDiscount: null,
+      quota: 10,
+      usedCount: 10,
+      startsAt: null,
+      endsAt: null,
+      isActive: true,
+    }
+
+    voucherRepo.vouchers = [vPercent, vFixed, vHighMin, vInactive, vExhausted]
+
+    const calculateSubtotal = vi.fn().mockImplementation(
+      async (items: Array<{ variantId: string; quantity: number }>) => {
+        return items.reduce((sum, item) => sum + 60000 * item.quantity, 0)
+      },
+    )
+
+    const getAvailableVouchers = createGetAvailableVouchers({
+      voucherRepo,
+      calculateSubtotal,
+    })
+
+    return { voucherRepo, calculateSubtotal, getAvailableVouchers }
+  }
+
+  it('filters out inactive and exhausted vouchers', async () => {
+    const { getAvailableVouchers } = setupAvailable()
+    const result = await getAvailableVouchers({ subtotal: 100000 })
+
+    const codes = result.vouchers.map((v) => v.code)
+    expect(codes).toContain('HEMAT10')
+    expect(codes).toContain('POTONG25K')
+    expect(codes).toContain('MEGA50K')
+    expect(codes).not.toContain('OFFCODE')
+    expect(codes).not.toContain('HABIS')
+  })
+
+  it('calculates eligibility, estimated discount, and shortfall based on subtotal', async () => {
+    const { getAvailableVouchers } = setupAvailable()
+    // Subtotal 120,000 (qualifies for HEMAT10 and POTONG25K, but 80k short of MEGA50K)
+    const result = await getAvailableVouchers({ subtotal: 120000 })
+
+    expect(result.subtotal).toBe(120000)
+
+    const vPercent = result.vouchers.find((v) => v.code === 'HEMAT10')!
+    expect(vPercent.isApplicable).toBe(true)
+    expect(vPercent.estimatedDiscount).toBe(12000) // 10% of 120,000
+    expect(vPercent.shortfall).toBe(0)
+
+    const vFixed = result.vouchers.find((v) => v.code === 'POTONG25K')!
+    expect(vFixed.isApplicable).toBe(true)
+    expect(vFixed.estimatedDiscount).toBe(25000)
+    expect(vFixed.shortfall).toBe(0)
+
+    const vHigh = result.vouchers.find((v) => v.code === 'MEGA50K')!
+    expect(vHigh.isApplicable).toBe(false)
+    expect(vHigh.estimatedDiscount).toBe(0)
+    expect(vHigh.shortfall).toBe(80000) // 200,000 - 120,000
+  })
+
+  it('calculates subtotal from items if provided', async () => {
+    const { getAvailableVouchers, calculateSubtotal } = setupAvailable()
+    // 2 items * 60,000 = 120,000
+    const result = await getAvailableVouchers({
+      items: [{ variantId: 'var-1', quantity: 2 }],
+    })
+
+    expect(calculateSubtotal).toHaveBeenCalled()
+    expect(result.subtotal).toBe(120000)
+  })
+
+  it('sorts applicable vouchers first by highest discount descending', async () => {
+    const { getAvailableVouchers } = setupAvailable()
+    // Subtotal 120,000: POTONG25K (25,000) > HEMAT10 (12,000) > MEGA50K (not applicable)
+    const result = await getAvailableVouchers({ subtotal: 120000 })
+
+    expect(result.vouchers[0].code).toBe('POTONG25K')
+    expect(result.vouchers[1].code).toBe('HEMAT10')
+    expect(result.vouchers[2].code).toBe('MEGA50K')
   })
 })

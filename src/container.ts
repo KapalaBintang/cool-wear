@@ -49,7 +49,9 @@ import {
 import {
   SupabaseVoucherRepository,
   createPreviewVoucher,
+  createGetAvailableVouchers,
   type PreviewVoucherInput,
+  type GetAvailableVouchersInput,
 } from '@/modules/vouchers'
 import {
   SupabaseAdminRepository,
@@ -224,6 +226,11 @@ const previewVoucherUseCase = createPreviewVoucher({
   calculateSubtotal: voucherSubtotalCalculator,
 })
 
+const getAvailableVouchersUseCase = createGetAvailableVouchers({
+  voucherRepo: voucherRepository,
+  calculateSubtotal: voucherSubtotalCalculator,
+})
+
 // Admin adapters & use cases
 const adminRepo = new SupabaseAdminRepository(adminClient)
 
@@ -312,6 +319,7 @@ export const container = {
   },
   vouchers: {
     previewVoucher: (input: PreviewVoucherInput) => previewVoucherUseCase(input),
+    getAvailableVouchers: (input: GetAvailableVouchersInput) => getAvailableVouchersUseCase(input),
   },
   admin: {
     verifyAdminRole: (userId: string) => adminRepo.verifyAdminRole(userId),

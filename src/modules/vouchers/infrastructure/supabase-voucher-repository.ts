@@ -64,4 +64,24 @@ export class SupabaseVoucherRepository implements VoucherRepository {
 
     return data ? toRecord(data as VoucherRow) : null
   }
+
+  async findActiveVouchers(now: Date = new Date()): Promise<VoucherRecord[]> {
+    const currentDate = now.toISOString()
+    const { data, error } = await this.supabase
+      .from('vouchers')
+      .select('*')
+      .eq('is_active', true)
+      .or(`starts_at.is.null,starts_at.lte.${currentDate}`)
+      .or(`ends_at.is.null,ends_at.gte.${currentDate}`)
+      .order('min_purchase', { ascending: true })
+
+    if (error) {
+      throw new Error(`Failed to list active vouchers: ${error.message}`)
+    }
+
+    const rows = (data || []) as VoucherRow[]
+    return rows
+      .filter((row) => row.quota === null || row.used_count < row.quota)
+      .map(toRecord)
+  }
 }

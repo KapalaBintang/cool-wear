@@ -8,6 +8,17 @@ import { formatRupiah } from '@/shared/lib/money'
 
 type Voucher = { code: string; discount: number }
 
+type AvailableVoucher = {
+  code: string
+  type: 'percent' | 'fixed'
+  value: number
+  minPurchase: number
+  maxDiscount: number | null
+  estimatedDiscount: number
+  isApplicable: boolean
+  shortfall: number
+}
+
 class VoucherApiError extends Error {
   readonly status: number
   readonly isRateLimit: boolean
@@ -49,13 +60,20 @@ async function previewVoucherApi(
       res.status,
     )
   }
-  return json.data as {
+
+  const payload = (json?.data ?? json) as {
     code: string
     discount: number
     subtotal: number
     total: number
     minPurchase: number
+  } | null
+
+  if (!payload || typeof payload !== 'object' || typeof payload.code !== 'string') {
+    throw new VoucherApiError('Format respons voucher tidak valid.', res.status)
   }
+
+  return payload
 }
 
 function useCartVoucher(items: ReturnType<typeof useCart>['items']) {
@@ -70,6 +88,8 @@ function useCartVoucher(items: ReturnType<typeof useCart>['items']) {
   })
   const [message, setMessage] = useState<{ text: string; success: boolean; isWarning?: boolean } | null>(null)
   const [isApplying, setIsApplying] = useState(false)
+  const [availableVouchers, setAvailableVouchers] = useState<AvailableVoucher[]>([])
+  const [loadingVouchers, setLoadingVouchers] = useState(false)
 
   const sequenceTokenRef = useRef(0)
   const abortControllerRef = useRef<AbortController | null>(null)
@@ -78,6 +98,41 @@ function useCartVoucher(items: ReturnType<typeof useCart>['items']) {
   useEffect(() => {
     lastGoodVoucherRef.current = voucher
   }, [voucher])
+
+  // Fetch active vouchers and eligibility based on current cart items
+  useEffect(() => {
+    if (items.length === 0) {
+      setAvailableVouchers([])
+      return
+    }
+
+    const controller = new AbortController()
+    setLoadingVouchers(true)
+
+    const payload = items.map((it) => ({ variantId: it.variantId, quantity: it.quantity }))
+
+    fetch('/api/vouchers/available', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: payload }),
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        const data = json?.data ?? json
+        if (data && Array.isArray(data.vouchers)) {
+          setAvailableVouchers(data.vouchers)
+        }
+      })
+      .catch((err) => {
+        if (err?.name === 'AbortError') return
+      })
+      .finally(() => {
+        setLoadingVouchers(false)
+      })
+
+    return () => controller.abort()
+  }, [items])
 
   const saveToStorage = (code: string) => {
     try {
@@ -208,6 +263,55 @@ function useCartVoucher(items: ReturnType<typeof useCart>['items']) {
     setMessage(null)
   }
 
+  const applySpecificVoucher = async (code: string) => {
+    setVoucherInput(code)
+    const normalized = code.trim().toUpperCase()
+    if (!normalized) return
+
+    if (items.length === 0) {
+      setMessage({ text: 'Keranjang belanja masih kosong.', success: false })
+      return
+    }
+
+    abortControllerRef.current?.abort()
+    const abortController = new AbortController()
+    abortControllerRef.current = abortController
+    const seq = ++sequenceTokenRef.current
+
+    setIsApplying(true)
+    try {
+      const payload = items.map((it) => ({ variantId: it.variantId, quantity: it.quantity }))
+      const result = await previewVoucherApi(normalized, payload, abortController.signal)
+
+      if (seq !== sequenceTokenRef.current) return
+
+      setVoucher({ code: result.code, discount: result.discount })
+      setMessage({ text: `Voucher ${result.code} berhasil digunakan.`, success: true })
+      saveToStorage(result.code)
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'AbortError') return
+      if (seq !== sequenceTokenRef.current) return
+
+      setVoucher(null)
+      removeFromStorage()
+      setMessage({
+        text: err instanceof Error ? err.message : 'Kode voucher tidak valid atau sudah tidak berlaku.',
+        success: false,
+      })
+    } finally {
+      if (seq === sequenceTokenRef.current) {
+        setIsApplying(false)
+      }
+    }
+  }
+
+  const removeVoucher = () => {
+    setVoucher(null)
+    setVoucherInput('')
+    removeFromStorage()
+    setMessage(null)
+  }
+
   return {
     voucherInput,
     setInput,
@@ -215,6 +319,10 @@ function useCartVoucher(items: ReturnType<typeof useCart>['items']) {
     message,
     isApplying,
     applyVoucher,
+    applySpecificVoucher,
+    removeVoucher,
+    availableVouchers,
+    loadingVouchers,
   }
 }
 
@@ -296,6 +404,10 @@ function Summary({
   voucherInput,
   onVoucherChange,
   onVoucherApply,
+  onVoucherSelect,
+  onVoucherRemove,
+  availableVouchers = [],
+  loadingVouchers = false,
   message,
   isApplying = false,
   compact = false,
@@ -304,6 +416,10 @@ function Summary({
   voucherInput: string
   onVoucherChange: (value: string) => void
   onVoucherApply: () => void
+  onVoucherSelect?: (code: string) => void
+  onVoucherRemove?: () => void
+  availableVouchers?: AvailableVoucher[]
+  loadingVouchers?: boolean
   message: { text: string; success: boolean; isWarning?: boolean } | null
   isApplying?: boolean
   compact?: boolean
@@ -359,14 +475,98 @@ function Summary({
           {message.text}
         </p>
       )}
+
+      {/* Daftar Voucher Tersedia */}
+      {availableVouchers.length > 0 && (
+        <div className="mt-4 border-t border-line pt-3">
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-semibold uppercase tracking-[.1em] text-ink/70">
+              Voucher Tersedia
+            </p>
+            {loadingVouchers && (
+              <span className="text-[10px] text-ink/45">Memuat...</span>
+            )}
+          </div>
+          <div className="mt-2.5 flex flex-col gap-2">
+            {availableVouchers.map((v) => {
+              const isCurrent = voucher?.code === v.code
+              return (
+                <div
+                  key={v.code}
+                  className={`flex flex-col gap-1 border p-2.5 text-xs transition ${
+                    isCurrent
+                      ? 'border-pitch bg-pitch/5'
+                      : v.isApplicable
+                      ? 'border-line bg-chalk hover:border-ink/40'
+                      : 'border-line/60 bg-surface/50 opacity-75'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-bold tracking-wider text-ink">
+                      {v.code}
+                    </span>
+                    {isCurrent ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-pitch">
+                        ✓ Terpasang
+                      </span>
+                    ) : v.isApplicable ? (
+                      <button
+                        type="button"
+                        onClick={() => onVoucherSelect?.(v.code)}
+                        disabled={isApplying}
+                        className="border border-ink bg-surface px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[.08em] hover:bg-ink hover:text-chalk disabled:opacity-50 transition"
+                      >
+                        Pakai
+                      </button>
+                    ) : (
+                      <span className="text-[10px] text-ink/45">
+                        Belum memenuhi syarat
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-ink/70">
+                    {v.type === 'percent'
+                      ? `Diskon ${v.value}%${v.maxDiscount ? ` (maks. ${formatRupiah(v.maxDiscount)})` : ''}`
+                      : `Potongan ${formatRupiah(v.value)}`}
+                    {v.minPurchase > 0 && ` · Min. belanja ${formatRupiah(v.minPurchase)}`}
+                  </p>
+                  {!v.isApplicable && v.shortfall > 0 ? (
+                    <p className="text-[10px] font-medium text-amber-700">
+                      Tambah belanja {formatRupiah(v.shortfall)} lagi untuk pakai voucher ini
+                    </p>
+                  ) : v.isApplicable && v.estimatedDiscount > 0 && !isCurrent ? (
+                    <p className="text-[10px] font-medium text-pitch">
+                      Hemat {formatRupiah(v.estimatedDiscount)}
+                    </p>
+                  ) : null}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="mt-5 flex flex-col gap-3 border-t border-line pt-4 text-sm">
         <div className="flex justify-between">
           <span className="text-ink/65">Subtotal</span>
           <span className="price-number font-semibold">{formatRupiah(totals.subtotal)}</span>
         </div>
         {voucher && (
-          <div className="flex justify-between text-pitch">
-            <span>Diskon ({voucher.code})</span>
+          <div className="flex items-center justify-between text-pitch">
+            <span className="inline-flex items-center gap-1.5">
+              <span>Diskon ({voucher.code})</span>
+              {onVoucherRemove && (
+                <button
+                  type="button"
+                  onClick={onVoucherRemove}
+                  aria-label="Hapus voucher"
+                  className="rounded p-0.5 text-ink/40 hover:bg-ink/5 hover:text-flare transition"
+                  title="Hapus voucher"
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </span>
             <span className="price-number font-semibold">−{formatRupiah(totals.discount)}</span>
           </div>
         )}
@@ -395,6 +595,10 @@ export function CartDrawer() {
     message,
     isApplying,
     applyVoucher,
+    applySpecificVoucher,
+    removeVoucher,
+    availableVouchers,
+    loadingVouchers,
   } = useCartVoucher(items)
 
   return (
@@ -443,6 +647,10 @@ export function CartDrawer() {
                     voucherInput={voucherInput}
                     onVoucherChange={setInput}
                     onVoucherApply={applyVoucher}
+                    onVoucherSelect={applySpecificVoucher}
+                    onVoucherRemove={removeVoucher}
+                    availableVouchers={availableVouchers}
+                    loadingVouchers={loadingVouchers}
                     message={message}
                     isApplying={isApplying}
                   />
@@ -485,6 +693,10 @@ export function CartPage() {
     message,
     isApplying,
     applyVoucher,
+    applySpecificVoucher,
+    removeVoucher,
+    availableVouchers,
+    loadingVouchers,
   } = useCartVoucher(items)
   return (
     <div className="min-h-screen bg-chalk">
@@ -516,6 +728,10 @@ export function CartPage() {
                 voucherInput={voucherInput}
                 onVoucherChange={setInput}
                 onVoucherApply={applyVoucher}
+                onVoucherSelect={applySpecificVoucher}
+                onVoucherRemove={removeVoucher}
+                availableVouchers={availableVouchers}
+                loadingVouchers={loadingVouchers}
                 message={message}
                 isApplying={isApplying}
               />

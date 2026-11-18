@@ -72,7 +72,7 @@ async function fetchOrderDetails(orderNumber: string, phone: string): Promise<Bu
   if (!res.ok) {
     throw new Error(json?.error?.message || 'Pesanan tidak ditemukan.')
   }
-  return json.data
+  return json?.order ?? json?.data ?? json
 }
 
 async function syncOrderDetails(
@@ -89,7 +89,7 @@ async function syncOrderDetails(
   if (!res.ok) {
     throw new Error(json?.error?.message || 'Gagal memeriksa status pembayaran.')
   }
-  return json.data
+  return json?.data ?? json
 }
 
 export function PaymentPage() {

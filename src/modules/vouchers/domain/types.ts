@@ -21,3 +21,14 @@ export interface VoucherPreviewResult {
   total: number
   minPurchase: number
 }
+
+export interface AvailableVoucherDto {
+  code: string
+  type: VoucherDiscountType
+  value: number
+  minPurchase: number
+  maxDiscount: number | null
+  estimatedDiscount: number
+  isApplicable: boolean
+  shortfall: number
+}

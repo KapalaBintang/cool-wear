@@ -1,3 +1,6 @@
 export * from './contracts'
+export * from './domain/types'
 export { createPreviewVoucher, GENERIC_VOUCHER_ERROR } from './application/preview-voucher'
+export { createGetAvailableVouchers } from './application/get-available-vouchers'
+export type { GetAvailableVouchersInput, GetAvailableVouchersResult } from './application/get-available-vouchers'
 export { SupabaseVoucherRepository } from './infrastructure/supabase-voucher-repository'

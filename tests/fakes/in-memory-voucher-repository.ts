@@ -46,4 +46,15 @@ export class InMemoryVoucherRepository implements VoucherRepository {
     const cleanCode = code.trim().toUpperCase()
     return this.vouchers.find((v) => v.code === cleanCode) ?? null
   }
+
+  async findActiveVouchers(now: Date = new Date()): Promise<VoucherRecord[]> {
+    const nowTime = now.getTime()
+    return this.vouchers.filter((v) => {
+      if (!v.isActive) return false
+      if (v.startsAt && new Date(v.startsAt).getTime() > nowTime) return false
+      if (v.endsAt && new Date(v.endsAt).getTime() < nowTime) return false
+      if (v.quota !== null && v.usedCount >= v.quota) return false
+      return true
+    })
+  }
 }
