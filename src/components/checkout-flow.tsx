@@ -10,6 +10,7 @@ import { useForm } from 'react-hook-form'
 import { ArrowLeft, Check, ChevronDown, LoaderCircle, LockKeyhole, MapPin, PackageCheck, ShieldCheck } from 'lucide-react'
 import { useCart } from '@/components/cart-context'
 import { formatRupiah } from '@/shared/lib/money'
+import { saveOrderToStorage } from '@/shared/lib/order-storage'
 import type { ShippingOption, Destination } from '@/modules/shipping'
 import type { PaymentChoice, PaymentMethod } from '@/modules/payments/contracts'
 
@@ -331,16 +332,19 @@ export function CheckoutFlow() {
         // Ignore
       }
 
-      // Save buyer lookup credentials in session storage for frictionless payment page view
-      window.sessionStorage.setItem(`jpsco-order-${orderNumber}`, JSON.stringify({
+      // Save buyer lookup credentials in local storage AND session storage for persistent access
+      saveOrderToStorage({
         orderNumber,
+        orderId: checkoutResult?.orderId,
         phone: values.phone,
         name: values.name,
         email: values.email,
-      }))
-      window.sessionStorage.setItem('jpsco-last-order-phone', values.phone)
+        total,
+      })
 
       clearCart()
+
+      // Direct to internal payment page: displays order details, VA/QRIS, simulator CTA, and auto-sync
       router.push(`/pembayaran/${encodeURIComponent(orderNumber)}`)
     } catch (err: unknown) {
       setSubmitError(err instanceof Error ? err.message : 'Pesanan belum dapat dibuat. Coba lagi sebentar.')

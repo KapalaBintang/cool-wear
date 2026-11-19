@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Menu, Search, ShoppingBag, X } from 'lucide-react'
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Menu, Receipt, Search, ShoppingBag, X } from 'lucide-react'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { formatRupiah } from '@/shared/lib/money'
 import type { Product, Category } from '@/modules/catalog/domain/types'
@@ -69,17 +69,50 @@ export function Header({ sectionPrefix = '' }: { cartCount?: number; sectionPref
       <div className="mx-auto flex h-[68px] max-w-[1440px] items-center justify-between px-4 sm:px-8">
         <button className="mr-3 inline-flex size-10 items-center justify-center md:hidden" aria-label={menuOpen ? 'Tutup menu' : 'Buka menu'} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
         <a href={sectionPrefix ? '/' : '#atas'} className="display text-[36px] leading-none tracking-[-.055em]">JPSCO<span className="text-flare">.</span></a>
-        <nav className="hidden items-center gap-7 md:flex"><a href="/produk" className="text-xs font-semibold uppercase tracking-[.12em] hover:text-pitch">Koleksi</a><a href="/#pilihan" className="text-xs font-semibold uppercase tracking-[.12em] hover:text-pitch">Pilihan pekan ini</a><a href="/#tentang" className="text-xs font-semibold uppercase tracking-[.12em] hover:text-pitch">Tentang kami</a></nav>
-        <div className="flex items-center gap-1 sm:gap-3"><a href="https://wa.me/6281234567890" className="hidden text-[10px] font-semibold uppercase tracking-[.12em] sm:block">WhatsApp ↗</a><ThemeToggle /><button aria-label="Cari produk" onClick={() => setSearchOpen(!searchOpen)} className="inline-flex size-10 items-center justify-center"><Search size={19} strokeWidth={1.5} /></button><Link href="/keranjang" aria-label={`Buka halaman keranjang, ${cartCount} barang`} className="relative inline-flex size-10 items-center justify-center"><ShoppingBag size={19} strokeWidth={1.5} />{cartCount > 0 && <span className="absolute right-0 top-0 flex size-[17px] items-center justify-center bg-flare text-[10px] font-semibold text-surface">{cartCount}</span>}</Link></div>
+        <nav className="hidden items-center gap-7 md:flex">
+          <Link href="/produk" className="text-xs font-semibold uppercase tracking-[.12em] hover:text-pitch">Koleksi</Link>
+          <a href="/#pilihan" className="text-xs font-semibold uppercase tracking-[.12em] hover:text-pitch">Pilihan pekan ini</a>
+          <a href="/#tentang" className="text-xs font-semibold uppercase tracking-[.12em] hover:text-pitch">Tentang kami</a>
+          <Link href="/pesanan" className="text-xs font-semibold uppercase tracking-[.12em] text-pitch hover:underline underline-offset-4">Pesanan Saya</Link>
+        </nav>
+        <div className="flex items-center gap-1 sm:gap-3">
+          <a href="https://wa.me/6281234567890" className="hidden text-[10px] font-semibold uppercase tracking-[.12em] sm:block">WhatsApp ↗</a>
+          <ThemeToggle />
+          <Link
+            href="/pesanan"
+            aria-label="Lihat pesanan saya"
+            title="Pesanan Saya"
+            className="inline-flex size-10 items-center justify-center hover:text-pitch"
+          >
+            <Receipt size={19} strokeWidth={1.5} />
+          </Link>
+          <button aria-label="Cari produk" onClick={() => setSearchOpen(!searchOpen)} className="inline-flex size-10 items-center justify-center">
+            <Search size={19} strokeWidth={1.5} />
+          </button>
+          <Link href="/keranjang" aria-label={`Buka halaman keranjang, ${cartCount} barang`} className="relative inline-flex size-10 items-center justify-center">
+            <ShoppingBag size={19} strokeWidth={1.5} />
+            {cartCount > 0 && <span className="absolute right-0 top-0 flex size-[17px] items-center justify-center bg-flare text-[10px] font-semibold text-surface">{cartCount}</span>}
+          </Link>
+        </div>
       </div>
-      {menuOpen && <nav className="grid border-t border-line bg-chalk px-5 py-4 md:hidden"><a className="border-b border-line py-3 text-sm font-semibold uppercase" href="/produk" onClick={() => setMenuOpen(false)}>Koleksi</a><a className="border-b border-line py-3 text-sm font-semibold uppercase" href="/#pilihan" onClick={() => setMenuOpen(false)}>Pilihan pekan ini</a><a className="py-3 text-sm font-semibold uppercase" href="/#tentang" onClick={() => setMenuOpen(false)}>Tentang kami</a></nav>}
+      {menuOpen && (
+        <nav className="grid border-t border-line bg-chalk px-5 py-4 md:hidden">
+          <Link className="border-b border-line py-3 text-sm font-semibold uppercase" href="/produk" onClick={() => setMenuOpen(false)}>Koleksi</Link>
+          <a className="border-b border-line py-3 text-sm font-semibold uppercase" href="/#pilihan" onClick={() => setMenuOpen(false)}>Pilihan pekan ini</a>
+          <a className="border-b border-line py-3 text-sm font-semibold uppercase" href="/#tentang" onClick={() => setMenuOpen(false)}>Tentang kami</a>
+          <Link className="py-3 text-sm font-semibold uppercase text-pitch flex items-center justify-between" href="/pesanan" onClick={() => setMenuOpen(false)}>
+            <span>Pesanan Saya</span>
+            <Receipt size={16} />
+          </Link>
+        </nav>
+      )}
       {searchOpen && <div className="border-t border-line px-4 py-3"><label className="mx-auto flex max-w-3xl items-center gap-3"><Search size={17} /><span className="sr-only">Cari produk</span><input autoFocus placeholder="Cari jersey, ukuran, atau skuad..." className="w-full bg-transparent text-sm outline-none placeholder:text-ink/45" /></label></div>}
     </header>
   </>
 }
 
 export function Footer({ sectionPrefix = '' }: { sectionPrefix?: string }) {
-  return <footer id="tentang" className="bg-ink text-chalk"><div className="mx-auto grid max-w-[1440px] gap-10 px-5 py-12 sm:grid-cols-2 sm:px-8 lg:grid-cols-4 lg:py-16"><div className="sm:col-span-2"><a href={sectionPrefix ? '/' : '#atas'} className="display text-5xl">JPSCO<span className="text-flare">.</span></a><p className="mt-3 max-w-sm text-sm leading-6 text-chalk/70">Perlengkapan hari pertandingan untuk generasi lapangan berikutnya. Dibuat untuk main, bukan cuma gaya.</p></div><div><p className="mb-4 text-[10px] font-semibold uppercase tracking-[.18em] text-chalk/50">Jelajahi</p><div className="flex flex-col gap-2 text-sm"><a href={`${sectionPrefix}#koleksi`}>Semua koleksi</a><a href={`${sectionPrefix}#pilihan`}>Terlaris</a><a href={`${sectionPrefix}#tentang`}>Cerita JPSCO</a></div></div><div><p className="mb-4 text-[10px] font-semibold uppercase tracking-[.18em] text-chalk/50">Hubungi kami</p><div className="flex flex-col gap-2 text-sm"><a href="https://wa.me/6281234567890">WhatsApp toko ↗</a><a href="mailto:halo@jpsco.id">halo@jpsco.id</a></div></div></div><div className="border-t border-chalk/20 px-5 py-4 text-[10px] uppercase tracking-[.14em] text-chalk/50 sm:px-8"><div className="mx-auto flex max-w-[1440px] justify-between"><span>© 2025 JPSCO · Main bareng.</span><span>Dirancang untuk lapangan.</span></div></div></footer>
+  return <footer id="tentang" className="bg-ink text-chalk"><div className="mx-auto grid max-w-[1440px] gap-10 px-5 py-12 sm:grid-cols-2 sm:px-8 lg:grid-cols-4 lg:py-16"><div className="sm:col-span-2"><a href={sectionPrefix ? '/' : '#atas'} className="display text-5xl">JPSCO<span className="text-flare">.</span></a><p className="mt-3 max-w-sm text-sm leading-6 text-chalk/70">Perlengkapan hari pertandingan untuk generasi lapangan berikutnya. Dibuat untuk main, bukan cuma gaya.</p></div><div><p className="mb-4 text-[10px] font-semibold uppercase tracking-[.18em] text-chalk/50">Jelajahi</p><div className="flex flex-col gap-2 text-sm"><a href={`${sectionPrefix}#koleksi`}>Semua koleksi</a><a href={`${sectionPrefix}#pilihan`}>Terlaris</a><Link href="/pesanan">Pesanan Saya</Link><Link href="/lacak-pesanan">Lacak Pesanan</Link><a href={`${sectionPrefix}#tentang`}>Cerita JPSCO</a></div></div><div><p className="mb-4 text-[10px] font-semibold uppercase tracking-[.18em] text-chalk/50">Hubungi kami</p><div className="flex flex-col gap-2 text-sm"><a href="https://wa.me/6281234567890">WhatsApp toko ↗</a><a href="mailto:halo@jpsco.id">halo@jpsco.id</a></div></div></div><div className="border-t border-chalk/20 px-5 py-4 text-[10px] uppercase tracking-[.14em] text-chalk/50 sm:px-8"><div className="mx-auto flex max-w-[1440px] justify-between"><span>© 2025 JPSCO · Main bareng.</span><span>Dirancang untuk lapangan.</span></div></div></footer>
 }
 
 export function Storefront({

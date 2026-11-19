@@ -88,7 +88,8 @@ export class InMemoryOrderRepository implements OrderRepository {
   }
 
   async findByOrderNumber(orderNumber: string): Promise<OrderRecord | null> {
-    return this.orders.find((o) => o.orderNumber === orderNumber) ?? null
+    const trimmed = orderNumber.trim()
+    return this.orders.find((o) => o.orderNumber === trimmed || o.id === trimmed) ?? null
   }
 
   async getBuyerOrder(orderNumber: string): Promise<BuyerOrderDto | null> {

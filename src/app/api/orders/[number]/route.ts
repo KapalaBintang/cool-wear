@@ -30,7 +30,19 @@ export const GET = withErrorHandling(async (req, context) => {
   }
 
   const query = parseQuery(req, OrderQuerySchema)
-  const order = await container.checkout.getOrderForBuyer(orderNumber, query.phone)
+  let order = await container.checkout.getOrderForBuyer(orderNumber, query.phone)
+
+  if (order.status === 'pending_payment') {
+    try {
+      const syncResult = await container.checkout.syncOrderPayments({
+        orderNumber,
+        phone: query.phone,
+      })
+      order = syncResult.order
+    } catch {
+      // Fallback to local order if gateway is unreachable or throttled
+    }
+  }
 
   return jsonOk(order)
 })

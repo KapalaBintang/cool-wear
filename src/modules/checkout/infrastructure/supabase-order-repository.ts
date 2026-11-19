@@ -35,7 +35,7 @@ function toOrderRecord(row: OrderRow): OrderRecord {
 }
 
 export class SupabaseOrderRepository implements OrderRepository {
-  constructor(private readonly supabase: SupabaseClient<Database>) {}
+  constructor(private readonly supabase: SupabaseClient<Database>) { }
 
   async createOrderWithStockReservation(params: CreateOrderDbParams): Promise<string> {
     const { data, error } = await this.supabase.rpc('create_order', {
@@ -72,25 +72,27 @@ export class SupabaseOrderRepository implements OrderRepository {
   }
 
   async findByOrderNumber(orderNumber: string): Promise<OrderRecord | null> {
-    const { data, error } = await this.supabase
-      .from('orders')
-      .select('*')
-      .eq('order_number', orderNumber)
-      .maybeSingle()
+    const trimmed = orderNumber.trim()
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)
+
+    const { data, error } = isUuid
+      ? await this.supabase.from('orders').select('*').eq('id', trimmed).maybeSingle()
+      : await this.supabase.from('orders').select('*').eq('order_number', trimmed).maybeSingle()
 
     if (error) {
-      throw new Error(`Failed to find order by number ${orderNumber}: ${error.message}`)
+      throw new Error(`Failed to find order by identifier ${orderNumber}: ${error.message}`)
     }
 
     return data ? toOrderRecord(data as OrderRow) : null
   }
 
   async getBuyerOrder(orderNumber: string): Promise<BuyerOrderDto | null> {
-    const { data: order, error: orderError } = await this.supabase
-      .from('orders')
-      .select('*')
-      .eq('order_number', orderNumber)
-      .maybeSingle()
+    const trimmed = orderNumber.trim()
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)
+
+    const { data: order, error: orderError } = isUuid
+      ? await this.supabase.from('orders').select('*').eq('id', trimmed).maybeSingle()
+      : await this.supabase.from('orders').select('*').eq('order_number', trimmed).maybeSingle()
 
     if (orderError) {
       throw new Error(`Failed to get order details for ${orderNumber}: ${orderError.message}`)
@@ -128,7 +130,7 @@ export class SupabaseOrderRepository implements OrderRepository {
 
     const paymentNeedsAttention = Boolean(
       paymentRow?.needs_manual_refund ||
-        (paymentRow?.status === 'paid' && ['expired', 'cancelled'].includes(orderRow.status)),
+      (paymentRow?.status === 'paid' && ['expired', 'cancelled'].includes(orderRow.status)),
     )
 
     return {
@@ -160,15 +162,15 @@ export class SupabaseOrderRepository implements OrderRepository {
       })),
       payment: paymentRow
         ? {
-            method: paymentRow.method,
-            amount: paymentRow.amount,
-            status: paymentRow.status,
-            vaNumber: paymentRow.va_number,
-            qrString: paymentRow.qr_string,
-            paymentUrl: paymentRow.payment_url,
-            expiresAt: paymentRow.expires_at,
-            needsManualRefund: paymentRow.needs_manual_refund,
-          }
+          method: paymentRow.method,
+          amount: paymentRow.amount,
+          status: paymentRow.status,
+          vaNumber: paymentRow.va_number,
+          qrString: paymentRow.qr_string,
+          paymentUrl: paymentRow.payment_url,
+          expiresAt: paymentRow.expires_at,
+          needsManualRefund: paymentRow.needs_manual_refund,
+        }
         : null,
     }
   }

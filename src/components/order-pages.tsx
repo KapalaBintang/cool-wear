@@ -22,6 +22,13 @@ import {
 } from 'lucide-react'
 import { formatRupiah } from '@/shared/lib/money'
 import { isValidIndonesianPhone, normalizePhone } from '@/shared/lib/phone'
+import {
+  saveOrderToStorage,
+  getOrderFromStorage,
+  getLastPhoneFromStorage,
+  getRecentOrdersFromStorage,
+  type StoredOrder,
+} from '@/shared/lib/order-storage'
 import type { BuyerOrderDto } from '@/modules/checkout/contracts'
 
 function OrderShell({ children }: { children: React.ReactNode }) {
@@ -32,12 +39,20 @@ function OrderShell({ children }: { children: React.ReactNode }) {
           <Link href="/" className="display text-3xl">
             JPSCO<span className="text-flare">.</span>
           </Link>
-          <Link
-            href="/lacak-pesanan"
-            className="text-xs font-semibold uppercase tracking-[.12em] underline underline-offset-4"
-          >
-            Lacak pesanan
-          </Link>
+          <div className="flex items-center gap-4 sm:gap-6 text-xs font-semibold uppercase tracking-[.12em]">
+            <Link
+              href="/pesanan"
+              className="hover:text-pitch underline underline-offset-4"
+            >
+              Pesanan saya
+            </Link>
+            <Link
+              href="/lacak-pesanan"
+              className="hover:text-pitch underline underline-offset-4"
+            >
+              Lacak pesanan
+            </Link>
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12">{children}</main>
@@ -110,6 +125,9 @@ export function PaymentPage() {
   const [isSyncing, setIsSyncing] = useState(false)
   const [syncMessage, setSyncMessage] = useState('')
 
+  const isPaidStatus = (status?: string) =>
+    ['paid', 'processing', 'shipped', 'completed'].includes(status || '')
+
   const handleSyncStatus = async () => {
     if (!orderNumber || !phone) return
     setIsSyncing(true)
@@ -122,8 +140,8 @@ export function PaymentPage() {
           `Pengecekan pembayaran dibatasi tiap 3 detik. Silakan coba lagi dalam ${result.retryAfterSeconds ?? 3} detik.`,
         )
       } else {
-        if (['paid', 'processing', 'shipped', 'completed'].includes(result.order.status)) {
-          router.push(`/pesanan/${orderNumber}`)
+        if (isPaidStatus(result.order.status)) {
+          router.replace(`/pesanan/${encodeURIComponent(orderNumber)}`)
         } else {
           setSyncMessage(
             'Status pembayaran saat ini: ' +
@@ -138,47 +156,59 @@ export function PaymentPage() {
     }
   }
 
-  // 10s auto-polling when page is open & order is pending_payment
+  // Auto-redirect if order is already paid at any time
+  useEffect(() => {
+    if (order && isPaidStatus(order.status)) {
+      router.replace(`/pesanan/${encodeURIComponent(orderNumber)}`)
+    }
+  }, [order?.status, orderNumber, router])
+
+  // Responsive auto-polling (4s) & immediate check on window focus / visibility change
   useEffect(() => {
     if (!orderNumber || !phoneSubmitted || !phone) return
     if (!order || order.status !== 'pending_payment') return
 
-    const intervalId = window.setInterval(async () => {
+    let cancelled = false
+    const checkSync = async () => {
       if (document.visibilityState === 'hidden') return
-
       try {
         const result = await syncOrderDetails(orderNumber, phone)
-        if (result?.order) {
+        if (!cancelled && result?.order) {
           setOrder(result.order)
-          if (['paid', 'processing', 'shipped', 'completed'].includes(result.order.status)) {
-            router.push(`/pesanan/${orderNumber}`)
+          if (isPaidStatus(result.order.status)) {
+            router.replace(`/pesanan/${encodeURIComponent(orderNumber)}`)
           }
         }
       } catch {
         // Silent failure during background polling
       }
-    }, 10_000)
+    }
 
-    return () => window.clearInterval(intervalId)
-  }, [orderNumber, phoneSubmitted, phone, order, router])
+    const intervalId = window.setInterval(checkSync, 4_000)
 
-  // 1. Check for stored buyer phone credentials in sessionStorage
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void checkSync()
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus)
+    window.addEventListener('focus', handleVisibilityOrFocus)
+
+    return () => {
+      cancelled = true
+      window.clearInterval(intervalId)
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus)
+      window.removeEventListener('focus', handleVisibilityOrFocus)
+    }
+  }, [orderNumber, phoneSubmitted, phone, order?.status, router])
+
+  // 1. Check for stored buyer phone credentials in sessionStorage and localStorage
   useEffect(() => {
     if (!orderNumber) return
 
-    let storedPhone = ''
-    try {
-      const sessionRaw = window.sessionStorage.getItem(`jpsco-order-${orderNumber}`)
-      if (sessionRaw) {
-        const parsed = JSON.parse(sessionRaw)
-        storedPhone = parsed.phone || ''
-      }
-      if (!storedPhone) {
-        storedPhone = window.sessionStorage.getItem('jpsco-last-order-phone') || ''
-      }
-    } catch {
-      // Ignore sessionStorage parsing errors
-    }
+    const storedOrder = getOrderFromStorage(orderNumber)
+    const storedPhone = storedOrder?.phone || getLastPhoneFromStorage()
 
     if (storedPhone) {
       setPhone(storedPhone)
@@ -188,6 +218,17 @@ export function PaymentPage() {
         .then((data) => {
           setOrder(data)
           setIsVerifying(false)
+          saveOrderToStorage({
+            orderNumber: data.orderNumber,
+            phone: storedPhone,
+            name: data.buyerName,
+            email: data.buyerEmail,
+            total: data.total,
+            status: data.status,
+          })
+          if (isPaidStatus(data.status)) {
+            router.replace(`/pesanan/${encodeURIComponent(orderNumber)}`)
+          }
         })
         .catch((err) => {
           setVerifyError(err instanceof Error ? err.message : 'Pesanan tidak ditemukan.')
@@ -195,7 +236,7 @@ export function PaymentPage() {
           setIsVerifying(false)
         })
     }
-  }, [orderNumber])
+  }, [orderNumber, router])
 
   // 2. Server-synchronized countdown
   useEffect(() => {
@@ -249,11 +290,18 @@ export function PaymentPage() {
       const data = await fetchOrderDetails(orderNumber, phone)
       setOrder(data)
       setPhoneSubmitted(true)
-      window.sessionStorage.setItem('jpsco-last-order-phone', phone)
-      window.sessionStorage.setItem(`jpsco-order-${orderNumber}`, JSON.stringify({
-        orderNumber,
+      saveOrderToStorage({
+        orderNumber: data.orderNumber,
         phone,
-      }))
+        name: data.buyerName,
+        email: data.buyerEmail,
+        total: data.total,
+        status: data.status,
+      })
+      if (isPaidStatus(data.status)) {
+        router.replace(`/pesanan/${encodeURIComponent(orderNumber)}`)
+        return
+      }
     } catch (err) {
       setVerifyError(err instanceof Error ? err.message : 'Pesanan tidak ditemukan atau nomor HP tidak sesuai.')
     } finally {
@@ -342,29 +390,50 @@ export function PaymentPage() {
       {/* State 2: Verified Order Payment Screen */}
       {phoneSubmitted && order && (
         <>
-          {order.paymentNeedsAttention && (
-            <div className="mb-6 border-2 border-flare bg-flare/10 p-5 text-ink">
-              <div className="flex items-center gap-2 font-bold text-flare">
-                <AlertTriangle size={20} />
-                <span>Perhatian: Pembayaran Perlu Tindak Lanjut</span>
+          {isPaidStatus(order.status) ? (
+            <div className="flex min-h-[300px] flex-col items-center justify-center border border-pitch/30 bg-surface p-8 text-center">
+              <div className="mb-4 flex size-14 items-center justify-center rounded-full bg-pitch/10 text-pitch">
+                <Check size={28} />
               </div>
-              <p className="mt-2 text-sm leading-relaxed">
-                Pembayaran diterima setelah pesanan kedaluwarsa, hubungi JPSCO via WhatsApp agar pesanan dapat diproses secara manual atau dilakukan pengembalian dana.
+              <h2 className="display text-3xl font-bold">Pembayaran Berhasil!</h2>
+              <p className="mt-2 text-sm text-ink/65">
+                Pembayaran telah diterima oleh sistem. Mengalihkan ke rincian pesanan...
               </p>
-              <div className="mt-3">
-                <a
-                  href={`https://wa.me/6281234567890?text=${encodeURIComponent(
-                    `Halo JPSCO, saya ingin konfirmasi pembayaran untuk pesanan ${order.orderNumber} yang berstatus kedaluwarsa.`,
-                  )}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 bg-pitch px-4 py-2 text-xs font-bold uppercase tracking-wider text-chalk hover:opacity-90"
-                >
-                  Hubungi JPSCO via WhatsApp
-                </a>
+              <div className="mt-5 flex items-center gap-2 text-xs text-pitch font-semibold">
+                <LoaderCircle className="animate-spin" size={16} /> Sedang mengalihkan...
               </div>
+              <Link
+                href={`/pesanan/${encodeURIComponent(orderNumber)}`}
+                className="mt-4 text-xs font-semibold underline underline-offset-4 text-ink/60 hover:text-pitch"
+              >
+                Klik di sini jika tidak beralih otomatis →
+              </Link>
             </div>
-          )}
+          ) : (
+            <>
+              {order.paymentNeedsAttention && (
+                <div className="mb-6 border-2 border-flare bg-flare/10 p-5 text-ink">
+                  <div className="flex items-center gap-2 font-bold text-flare">
+                    <AlertTriangle size={20} />
+                    <span>Perhatian: Pembayaran Perlu Tindak Lanjut</span>
+                  </div>
+                  <p className="mt-2 text-sm leading-relaxed">
+                    Pembayaran diterima setelah pesanan kedaluwarsa, hubungi JPSCO via WhatsApp agar pesanan dapat diproses secara manual atau dilakukan pengembalian dana.
+                  </p>
+                  <div className="mt-3">
+                    <a
+                      href={`https://wa.me/6281234567890?text=${encodeURIComponent(
+                        `Halo JPSCO, saya ingin konfirmasi pembayaran untuk pesanan ${order.orderNumber} yang berstatus kedaluwarsa.`,
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 bg-pitch px-4 py-2 text-xs font-bold uppercase tracking-wider text-chalk hover:opacity-90"
+                    >
+                      Hubungi JPSCO via WhatsApp
+                    </a>
+                  </div>
+                </div>
+              )}
 
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
           <section className="border border-line bg-surface p-5 sm:p-7">
@@ -487,6 +556,28 @@ export function PaymentPage() {
                 </p>
               )}
             </div>
+
+            {order.payment?.paymentUrl && (
+              <div className="mt-5 border border-dashed border-pitch/40 bg-pitch/5 p-4 text-center">
+                <p className="text-[10px] font-bold uppercase tracking-[.14em] text-pitch">
+                  Mode Pengujian Sandbox
+                </p>
+                <p className="mt-1 text-xs text-ink/70">
+                  Untuk menguji atau mensimulasikan pembayaran lunas di Komerce Sandbox:
+                </p>
+                <a
+                  href={order.payment.paymentUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-1.5 border border-pitch bg-pitch px-4 text-xs font-bold uppercase tracking-[.1em] text-chalk transition hover:bg-ink"
+                >
+                  Buka Simulator Pembayaran Komerce ↗
+                </a>
+                <p className="mt-2 text-[10px] text-ink/45">
+                  Setelah klik simulate payment di tab baru, kembali ke tab ini dan status akan otomatis terdeteksi lunas.
+                </p>
+              </div>
+            )}
           </section>
 
           <aside className="border border-line bg-surface p-5">
@@ -528,6 +619,8 @@ export function PaymentPage() {
         </div>
         </>
       )}
+        </>
+      )}
     </OrderShell>
   )
 }
@@ -545,25 +638,29 @@ export function OrderSuccessPage() {
   const id = decodeURIComponent(params.orderId || '')
   const [order, setOrder] = useState<BuyerOrderDto | null>(null)
   const [loading, setLoading] = useState(true)
+  const [phone, setPhone] = useState('')
+  const [verifyError, setVerifyError] = useState('')
+  const [isVerifying, setIsVerifying] = useState(false)
+  const [isSyncing, setIsSyncing] = useState(false)
+  const [syncMessage, setSyncMessage] = useState('')
 
   useEffect(() => {
-    let storedPhone = ''
-    try {
-      const sessionRaw = window.sessionStorage.getItem(`jpsco-order-${id}`)
-      if (sessionRaw) {
-        storedPhone = JSON.parse(sessionRaw).phone || ''
-      }
-      if (!storedPhone) {
-        storedPhone = window.sessionStorage.getItem('jpsco-last-order-phone') || ''
-      }
-    } catch {
-      // Ignore
-    }
+    const stored = getOrderFromStorage(id)
+    const storedPhone = stored?.phone || getLastPhoneFromStorage()
 
     if (storedPhone) {
+      setPhone(storedPhone)
       fetchOrderDetails(id, storedPhone)
         .then((data) => {
           setOrder(data)
+          saveOrderToStorage({
+            orderNumber: data.orderNumber,
+            phone: storedPhone,
+            name: data.buyerName,
+            email: data.buyerEmail,
+            total: data.total,
+            status: data.status,
+          })
           setLoading(false)
         })
         .catch(() => {
@@ -573,6 +670,109 @@ export function OrderSuccessPage() {
       setLoading(false)
     }
   }, [id])
+
+  const handleSyncStatus = async () => {
+    if (!id || !phone) return
+    setIsSyncing(true)
+    setSyncMessage('')
+    try {
+      const result = await syncOrderDetails(id, phone)
+      setOrder(result.order)
+      saveOrderToStorage({
+        orderNumber: result.order.orderNumber,
+        phone,
+        name: result.order.buyerName,
+        email: result.order.buyerEmail,
+        total: result.order.total,
+        status: result.order.status,
+      })
+      if (['paid', 'processing', 'shipped', 'completed'].includes(result.order.status)) {
+        setSyncMessage('Pembayaran berhasil dikonfirmasi!')
+      } else {
+        setSyncMessage(
+          'Status pembayaran saat ini: ' +
+            (result.order.status === 'pending_payment' ? 'Menunggu pembayaran' : result.order.status),
+        )
+      }
+    } catch (err) {
+      setSyncMessage(err instanceof Error ? err.message : 'Gagal memeriksa status pembayaran.')
+    } finally {
+      setIsSyncing(false)
+    }
+  }
+
+  // Auto-sync when status is pending_payment (4s polling and on window visibility/focus)
+  useEffect(() => {
+    if (!id || !phone) return
+    if (!order || order.status !== 'pending_payment') return
+
+    let cancelled = false
+    const checkSync = async () => {
+      if (document.visibilityState === 'hidden') return
+      try {
+        const result = await syncOrderDetails(id, phone)
+        if (!cancelled && result?.order) {
+          setOrder(result.order)
+          saveOrderToStorage({
+            orderNumber: result.order.orderNumber,
+            phone,
+            name: result.order.buyerName,
+            email: result.order.buyerEmail,
+            total: result.order.total,
+            status: result.order.status,
+          })
+        }
+      } catch {
+        // Silent failure during background polling
+      }
+    }
+
+    const intervalId = window.setInterval(checkSync, 4_000)
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void checkSync()
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus)
+    window.addEventListener('focus', handleVisibilityOrFocus)
+
+    return () => {
+      cancelled = true
+      window.clearInterval(intervalId)
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus)
+      window.removeEventListener('focus', handleVisibilityOrFocus)
+    }
+  }, [id, phone, order?.status])
+
+  const handleVerifyPhone = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setVerifyError('')
+
+    if (!isValidIndonesianPhone(phone)) {
+      setVerifyError('Masukkan nomor HP Indonesia yang valid (contoh: 081234567890).')
+      return
+    }
+
+    setIsVerifying(true)
+    try {
+      const data = await fetchOrderDetails(id, phone)
+      setOrder(data)
+      saveOrderToStorage({
+        orderNumber: data.orderNumber,
+        phone,
+        name: data.buyerName,
+        email: data.buyerEmail,
+        total: data.total,
+        status: data.status,
+      })
+    } catch (err) {
+      setVerifyError(err instanceof Error ? err.message : 'Pesanan tidak ditemukan atau nomor HP tidak cocok.')
+    } finally {
+      setIsVerifying(false)
+    }
+  }
 
   const activeIndex = useMemo(() => {
     if (!order) return 0
@@ -591,12 +791,14 @@ export function OrderSuccessPage() {
     }
   }, [order])
 
+  const isPaid = order && ['paid', 'processing', 'shipped', 'completed'].includes(order.status)
+
   return (
     <OrderShell>
       <OrderTitle
         eyebrow="Pesanan berhasil dibuat"
         title="Terima kasih!"
-        detail={`Nomor pesanan ${id} · ${order?.status === 'paid' ? 'Pembayaran diterima.' : 'Status pesanan siap dipantau.'}`}
+        detail={`Nomor pesanan ${id} · ${isPaid ? 'Pembayaran berhasil dikonfirmasi.' : 'Pesanan menunggu pembayaran.'}`}
       />
 
       {loading && (
@@ -607,16 +809,102 @@ export function OrderSuccessPage() {
       )}
 
       {!loading && !order && (
-        <div className="border border-line bg-surface p-6">
-          <p className="font-semibold">Detail pesanan tidak ditemukan di sesi ini.</p>
-          <Link href="/lacak-pesanan" className="mt-3 inline-block underline underline-offset-4 text-sm">
-            Lacak pesanan dengan nomor order dan nomor HP
-          </Link>
+        <div className="max-w-xl border border-line bg-surface p-6 sm:p-8">
+          <div className="mb-4 flex items-center gap-2 text-pitch">
+            <LockKeyhole size={20} />
+            <h2 className="display text-2xl">Buka Rincian Pesanan</h2>
+          </div>
+          <p className="mb-6 text-sm text-ink/65">
+            Nomor pesanan: <span className="font-mono font-bold text-ink">{id}</span>. Masukkan nomor HP yang kamu gunakan saat checkout untuk melihat rincian dan status pengiriman.
+          </p>
+
+          <form onSubmit={handleVerifyPhone} className="flex flex-col gap-4">
+            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+              Nomor HP Pemesan
+              <input
+                type="tel"
+                inputMode="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="0812 3456 7890"
+                className="min-h-12 border border-line bg-chalk px-3 font-normal outline-none focus-visible:border-pitch focus-visible:ring-2 focus-visible:ring-pitch/20"
+                autoComplete="tel"
+              />
+            </label>
+
+            {verifyError && (
+              <p role="alert" className="text-sm text-flare">
+                {verifyError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={isVerifying}
+              className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 bg-pitch text-xs font-bold uppercase tracking-[.12em] text-chalk transition hover:bg-ink focus-visible:outline-2 focus-visible:outline-pitch disabled:opacity-50"
+            >
+              {isVerifying ? (
+                <>
+                  <LoaderCircle className="animate-spin" size={16} /> Membuka Pesanan...
+                </>
+              ) : (
+                'Lihat Rincian Pesanan'
+              )}
+            </button>
+          </form>
+
+          <div className="mt-6 border-t border-line pt-4 text-xs">
+            <Link href="/lacak-pesanan" className="underline underline-offset-4 text-ink/60 hover:text-pitch">
+              ← Lacak pesanan lain
+            </Link>
+          </div>
         </div>
       )}
 
       {!loading && order && (
         <>
+          {order.status === 'pending_payment' && (
+            <div className="mb-6 border-2 border-[#A46B08]/40 bg-[#A46B08]/5 p-5 text-ink">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                  <p className="font-bold text-[#805405] flex items-center gap-2 text-sm">
+                    <Clock3 size={18} />
+                    <span>Menunggu Pembayaran</span>
+                  </p>
+                  <p className="mt-1 text-xs text-ink/70">
+                    Jika kamu sudah membayar di simulator atau m-banking, klik tombol di sebelah kanan untuk memperbarui status.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleSyncStatus}
+                    disabled={isSyncing}
+                    className="inline-flex min-h-9 items-center justify-center gap-1.5 border border-pitch bg-pitch px-3.5 text-[10px] font-bold uppercase tracking-[.1em] text-chalk hover:bg-ink transition disabled:opacity-50"
+                  >
+                    {isSyncing ? (
+                      <>
+                        <LoaderCircle className="animate-spin" size={13} /> Memeriksa...
+                      </>
+                    ) : (
+                      'Periksa Status Pembayaran'
+                    )}
+                  </button>
+                  <Link
+                    href={`/pembayaran/${encodeURIComponent(order.orderNumber)}`}
+                    className="inline-flex min-h-9 items-center justify-center border border-line bg-surface px-3 text-[10px] font-bold uppercase tracking-[.1em] text-ink hover:border-ink transition"
+                  >
+                    Instruksi Bayar / VA
+                  </Link>
+                </div>
+              </div>
+              {syncMessage && (
+                <p className="mt-2.5 text-xs font-medium text-pitch border-t border-line/50 pt-2">
+                  {syncMessage}
+                </p>
+              )}
+            </div>
+          )}
           {order.paymentNeedsAttention && (
             <div className="mb-6 border-2 border-flare bg-flare/10 p-5 text-ink">
               <div className="flex items-center gap-2 font-bold text-flare">
@@ -762,7 +1050,17 @@ export function TrackOrderPage() {
   const [phone, setPhone] = useState('')
   const [error, setError] = useState('')
   const [isSearching, setIsSearching] = useState(false)
+  const [recentOrders, setRecentOrders] = useState<StoredOrder[]>([])
   const router = useRouter()
+
+  useEffect(() => {
+    const lastPhone = getLastPhoneFromStorage()
+    if (lastPhone) {
+      setPhone(lastPhone)
+    }
+    const recents = getRecentOrdersFromStorage()
+    setRecentOrders(recents)
+  }, [])
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -777,15 +1075,22 @@ export function TrackOrderPage() {
 
     try {
       const normalized = normalizePhone(phone)
-      await fetchOrderDetails(orderId.trim(), normalized)
+      const data = await fetchOrderDetails(orderId.trim(), normalized)
 
-      window.sessionStorage.setItem('jpsco-last-order-phone', normalized)
-      window.sessionStorage.setItem(`jpsco-order-${orderId.trim()}`, JSON.stringify({
-        orderNumber: orderId.trim(),
+      saveOrderToStorage({
+        orderNumber: data.orderNumber,
         phone: normalized,
-      }))
+        name: data.buyerName,
+        email: data.buyerEmail,
+        total: data.total,
+        status: data.status,
+      })
 
-      router.push(`/pembayaran/${encodeURIComponent(orderId.trim())}`)
+      if (['paid', 'processing', 'shipped', 'completed'].includes(data.status)) {
+        router.push(`/pesanan/${encodeURIComponent(data.orderNumber)}`)
+      } else {
+        router.push(`/pembayaran/${encodeURIComponent(data.orderNumber)}`)
+      }
     } catch {
       setError('Pesanan tidak ditemukan. Periksa kembali nomor pesanan dan nomor HP penerima.')
     } finally {
@@ -843,12 +1148,199 @@ export function TrackOrderPage() {
           )}
         </button>
       </form>
+
+      {recentOrders.length > 0 && (
+        <div className="mt-8 max-w-xl border border-line bg-surface p-5 sm:p-7">
+          <p className="text-[10px] font-bold uppercase tracking-[.15em] text-pitch mb-3">
+            Pesanan Terakhir di Perangkat Ini
+          </p>
+          <div className="divide-y divide-line">
+            {recentOrders.map((ro) => (
+              <div key={ro.orderNumber} className="flex items-center justify-between py-3 text-xs">
+                <div>
+                  <span className="font-mono font-bold text-sm text-ink">{ro.orderNumber}</span>
+                  <p className="mt-0.5 text-ink/50">
+                    {ro.name ? `${ro.name} · ` : ''}
+                    {ro.total ? formatRupiah(ro.total) : ''}
+                  </p>
+                </div>
+                <Link
+                  href={
+                    ro.status && ['paid', 'processing', 'shipped', 'completed'].includes(ro.status)
+                      ? `/pesanan/${encodeURIComponent(ro.orderNumber)}`
+                      : `/pembayaran/${encodeURIComponent(ro.orderNumber)}`
+                  }
+                  className="inline-flex min-h-8 items-center border border-pitch bg-pitch px-3 text-[10px] font-bold uppercase tracking-[.1em] text-chalk transition hover:bg-ink"
+                >
+                  Lihat Status →
+                </Link>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <Link
         href="/produk"
         className="mt-6 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[.1em] underline underline-offset-4"
       >
         <Package size={14} /> Kembali belanja
       </Link>
+    </OrderShell>
+  )
+}
+
+export function OrdersListPage() {
+  const [recentOrders, setRecentOrders] = useState<StoredOrder[]>([])
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    setRecentOrders(getRecentOrdersFromStorage())
+    setMounted(true)
+  }, [])
+
+  return (
+    <OrderShell>
+      <OrderTitle
+        eyebrow="Aktivitas Belanja"
+        title="Pesanan Saya"
+        detail="Pantau status pembayaran, proses penyiapan paket, dan pengiriman pesananmu di JPSCO."
+      />
+
+      {mounted && recentOrders.length > 0 ? (
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {recentOrders.map((order) => {
+              const isPaid = order.status && ['paid', 'processing', 'shipped', 'completed'].includes(order.status)
+              const isPending = order.status === 'pending_payment'
+
+              return (
+                <div key={order.orderNumber} className="border border-line bg-surface p-5 flex flex-col justify-between gap-4">
+                  <div>
+                    <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-[.12em] text-ink/50">
+                          Nomor Pesanan
+                        </span>
+                        <p className="font-mono text-base font-bold text-ink mt-0.5">
+                          {order.orderNumber}
+                        </p>
+                      </div>
+                      <span
+                        className={`border px-2.5 py-1 text-[9px] font-bold uppercase tracking-[.1em] ${
+                          isPaid
+                            ? 'border-pitch/35 bg-pitch/5 text-pitch'
+                            : isPending
+                            ? 'border-flare/35 bg-flare/5 text-flare'
+                            : 'border-line bg-chalk text-ink/60'
+                        }`}
+                      >
+                        {isPaid
+                          ? 'Lunas'
+                          : isPending
+                          ? 'Menunggu Bayar'
+                          : order.status || 'Tercatat'}
+                      </span>
+                    </div>
+
+                    <div className="mt-3 space-y-1.5 text-xs text-ink/65">
+                      {order.name && (
+                        <p>
+                          Penerima: <span className="font-semibold text-ink">{order.name}</span>
+                        </p>
+                      )}
+                      {order.total && (
+                        <p>
+                          Total Belanja:{' '}
+                          <span className="price-number font-bold text-ink">
+                            {formatRupiah(order.total)}
+                          </span>
+                        </p>
+                      )}
+                      {order.createdAt && (
+                        <p className="text-[11px] text-ink/45">
+                          Dibuat pada {new Date(order.createdAt).toLocaleDateString('id-ID', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 border-t border-line pt-3">
+                    {isPending ? (
+                      <>
+                        <Link
+                          href={`/pembayaran/${encodeURIComponent(order.orderNumber)}`}
+                          className="flex-1 inline-flex min-h-10 items-center justify-center border border-pitch bg-pitch px-3 text-xs font-bold uppercase tracking-[.1em] text-chalk hover:bg-ink transition"
+                        >
+                          Bayar Sekarang →
+                        </Link>
+                        <Link
+                          href={`/pesanan/${encodeURIComponent(order.orderNumber)}`}
+                          className="inline-flex min-h-10 items-center justify-center border border-line bg-surface px-3 text-xs font-semibold uppercase tracking-[.1em] text-ink hover:border-ink transition"
+                        >
+                          Detail
+                        </Link>
+                      </>
+                    ) : (
+                      <Link
+                        href={`/pesanan/${encodeURIComponent(order.orderNumber)}`}
+                        className="w-full inline-flex min-h-10 items-center justify-center border border-ink bg-ink px-4 text-xs font-bold uppercase tracking-[.1em] text-chalk hover:bg-pitch hover:border-pitch transition"
+                      >
+                        Lihat Status &amp; Rincian Pesanan →
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+
+          <div className="border border-line bg-surface p-5 text-center sm:text-left flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div>
+              <p className="font-semibold text-sm">Mencari pesanan dari peramban atau perangkat lain?</p>
+              <p className="text-xs text-ink/55 mt-0.5">
+                Gunakan fitur pencarian dengan nomor order dan nomor HP penerima.
+              </p>
+            </div>
+            <Link
+              href="/lacak-pesanan"
+              className="inline-flex min-h-10 shrink-0 items-center border border-line bg-chalk px-4 text-xs font-semibold uppercase tracking-[.1em] hover:border-ink transition"
+            >
+              Lacak Pesanan Lain →
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <div className="max-w-xl border border-line bg-surface p-6 sm:p-8 text-center">
+          <div className="mb-4 mx-auto flex size-14 items-center justify-center border border-line text-ink/40">
+            <Package size={26} />
+          </div>
+          <h2 className="display text-2xl font-bold">Belum Ada Pesanan yang Tersimpan</h2>
+          <p className="mt-2 text-sm text-ink/60">
+            Kamu belum memiliki riwayat pesanan di peramban ini. Jika sudah pernah memesan, kamu bisa melacaknya menggunakan nomor order dan nomor HP pemesan.
+          </p>
+          <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <Link
+              href="/lacak-pesanan"
+              className="w-full sm:w-auto inline-flex min-h-11 items-center justify-center border border-pitch bg-pitch px-5 text-xs font-bold uppercase tracking-[.12em] text-chalk hover:bg-ink transition"
+            >
+              Lacak Pesanan dengan No. HP →
+            </Link>
+            <Link
+              href="/produk"
+              className="w-full sm:w-auto inline-flex min-h-11 items-center justify-center border border-line bg-surface px-5 text-xs font-semibold uppercase tracking-[.12em] text-ink hover:border-ink transition"
+            >
+              Lihat Katalog Produk
+            </Link>
+          </div>
+        </div>
+      )}
     </OrderShell>
   )
 }

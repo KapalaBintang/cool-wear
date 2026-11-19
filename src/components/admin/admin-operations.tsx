@@ -20,23 +20,32 @@ const smallLabel = 'mb-1.5 block text-[10px] font-bold uppercase tracking-[.12em
 const orderStatuses: AdminOrder['status'][] = ['Perlu diproses', 'Diproses', 'Dikirim', 'Selesai', 'Dibatalkan']
 
 function Heading({ eyebrow, title, detail, action }: { eyebrow: string; title: string; detail: string; action?: React.ReactNode }) {
-  return <div className="mb-7 flex flex-col gap-4 border-b border-ink pb-5 sm:flex-row sm:items-end sm:justify-between"><div><p className="mb-1.5 text-[9px] font-bold uppercase tracking-[.19em] text-pitch">{eyebrow}</p><h1 className="display text-4xl leading-[.9] sm:text-5xl">{title}</h1><p className="mt-2 max-w-xl text-xs text-ink/55 sm:text-sm">{detail}</p></div>{action}</div>
+  return (
+    <div className="mb-5 flex flex-col gap-3.5 border-b border-ink pb-4 sm:mb-7 sm:flex-row sm:items-end sm:justify-between sm:gap-4 sm:pb-5">
+      <div>
+        <p className="mb-1 text-[9px] font-bold uppercase tracking-[.19em] text-pitch">{eyebrow}</p>
+        <h1 className="display text-3xl leading-tight sm:text-4xl lg:text-5xl">{title}</h1>
+        <p className="mt-1.5 max-w-xl text-xs text-ink/55 sm:text-sm">{detail}</p>
+      </div>
+      {action && <div className="w-full sm:w-auto shrink-0">{action}</div>}
+    </div>
+  )
 }
 function Tag({ children, tone = 'neutral' }: { children: React.ReactNode; tone?: 'good' | 'warn' | 'bad' | 'neutral' }) {
   const styles = { good: 'border-pitch/25 bg-pitch/5 text-pitch', warn: 'border-[#A46B08]/25 bg-[#A46B08]/5 text-[#805405]', bad: 'border-flare/25 bg-flare/5 text-flare', neutral: 'border-line bg-chalk text-ink/60' }
   const dot = tone === 'good' ? 'bg-pitch' : tone === 'warn' ? 'bg-[#A46B08]' : tone === 'bad' ? 'bg-flare' : 'bg-ink/35'
-  return <span className={`inline-flex min-h-6 items-center gap-1.5 border px-2 text-[9px] font-bold uppercase tracking-[.06em] ${styles[tone]}`}><span className={`size-1.5 rounded-full ${dot}`}/>{children}</span>
+  return <span className={`inline-flex min-h-6 items-center gap-1.5 border px-2 text-[9px] font-bold uppercase tracking-[.06em] ${styles[tone]}`}><span className={`size-1.5 rounded-full ${dot}`} />{children}</span>
 }
 function OrderTag({ status }: { status: AdminOrder['status'] }) {
   const tone = status === 'Perlu diproses' ? 'warn' : status === 'Diproses' || status === 'Dikirim' ? 'neutral' : status === 'Selesai' ? 'good' : 'bad'
   return <Tag tone={tone}>{status}</Tag>
 }
-function Button({ children, onClick, type = 'button', tone = 'dark', disabled = false }: { children: React.ReactNode; onClick?: () => void; type?: 'button' | 'submit'; tone?: 'dark' | 'light' | 'danger'; disabled?: boolean }) {
+function Button({ children, onClick, type = 'button', tone = 'dark', disabled = false, className = '' }: { children: React.ReactNode; onClick?: () => void; type?: 'button' | 'submit'; tone?: 'dark' | 'light' | 'danger'; disabled?: boolean; className?: string }) {
   const styles = tone === 'dark' ? 'border-ink bg-ink text-chalk hover:border-pitch hover:bg-pitch' : tone === 'danger' ? 'border-flare bg-flare text-surface' : 'border-line bg-surface text-ink hover:border-ink'
-  return <button type={type} onClick={onClick} disabled={disabled} className={`inline-flex min-h-9 items-center justify-center gap-2 border px-3 text-[10px] font-bold uppercase tracking-[.1em] transition disabled:opacity-50 ${styles}`}>{children}</button>
+  return <button type={type} onClick={onClick} disabled={disabled} className={`inline-flex min-h-9 items-center justify-center gap-2 border px-3 text-[10px] font-bold uppercase tracking-[.1em] transition disabled:opacity-50 ${styles} ${className}`}>{children}</button>
 }
 function Empty({ title, detail }: { title: string; detail: string }) {
-  return <div className="flex min-h-44 flex-col items-center justify-center px-5 py-8 text-center"><span className="mb-3 flex size-10 items-center justify-center border border-line text-ink/45"><TicketPercent size={17}/></span><p className="text-sm font-semibold">{title}</p><p className="mt-1 max-w-xs text-xs leading-5 text-ink/50">{detail}</p></div>
+  return <div className="flex min-h-44 flex-col items-center justify-center px-5 py-8 text-center"><span className="mb-3 flex size-10 items-center justify-center border border-line text-ink/45"><TicketPercent size={17} /></span><p className="text-sm font-semibold">{title}</p><p className="mt-1 max-w-xs text-xs leading-5 text-ink/50">{detail}</p></div>
 }
 
 function OrderDrawer({
@@ -285,8 +294,8 @@ function OrderDrawer({
                   <option value="Dibatalkan">Dibatalkan</option>
                 </select>
               </label>
-              <div className="mt-4 flex justify-end">
-                <Button type="submit" disabled={loading}>
+              <div className="mt-4 flex sm:justify-end">
+                <Button type="submit" disabled={loading} className="w-full sm:w-auto">
                   {loading ? 'Menyimpan...' : 'Simpan perubahan'} <Check size={13} />
                 </Button>
               </div>
@@ -327,7 +336,7 @@ export function AdminOrders() {
         title="Pesanan"
         detail="Kelola pembayaran, siapkan paket, dan perbarui status pengiriman."
         action={
-          <span className="inline-flex min-h-9 items-center gap-2 border border-line bg-surface px-3 text-[10px] font-bold uppercase tracking-[.1em]">
+          <span className="inline-flex min-h-9 w-full sm:w-auto items-center justify-center gap-2 border border-line bg-surface px-3 text-[10px] font-bold uppercase tracking-[.1em]">
             {totalCount} pesanan
           </span>
         }
@@ -336,7 +345,7 @@ export function AdminOrders() {
         <div
           role="tablist"
           aria-label="Filter status pesanan"
-          className="flex gap-1 overflow-x-auto border-b border-line px-3 pt-3"
+          className="flex gap-1 overflow-x-auto border-b border-line px-3 pt-3 scroll-smooth"
         >
           {tabs.map((tab) => (
             <button
@@ -344,9 +353,8 @@ export function AdminOrders() {
               role="tab"
               aria-selected={filter === tab}
               onClick={() => setFilter(tab)}
-              className={`relative min-h-9 shrink-0 px-2.5 text-[10px] font-bold uppercase tracking-[.08em] ${
-                filter === tab ? 'text-pitch' : 'text-ink/45 hover:text-ink'
-              }`}
+              className={`relative min-h-9 shrink-0 px-2.5 text-[10px] font-bold uppercase tracking-[.08em] ${filter === tab ? 'text-pitch' : 'text-ink/45 hover:text-ink'
+                }`}
             >
               {tab}
               {filter === tab && (
@@ -357,13 +365,13 @@ export function AdminOrders() {
         </div>
         <div className="flex flex-col gap-3 border-b border-line p-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
           <div>
-            <p className="display text-2xl leading-none">Daftar pesanan</p>
+            <p className="display text-xl sm:text-2xl leading-none">Daftar pesanan</p>
             <p className="mt-1 text-[10px] text-ink/45">
               Pilih baris untuk membuka detail dan mengubah status.
             </p>
           </div>
-          <label className="flex min-h-9 items-center gap-2 border border-line bg-chalk px-2.5 sm:w-56">
-            <Search size={14} className="text-ink/45" />
+          <label className="flex min-h-9 items-center gap-2 border border-line bg-chalk px-2.5 w-full sm:w-56">
+            <Search size={14} className="text-ink/45 shrink-0" />
             <span className="sr-only">Cari pesanan</span>
             <input
               value={query}
@@ -374,68 +382,119 @@ export function AdminOrders() {
           </label>
         </div>
         {rows.length ? (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-xs">
-              <thead>
-                <tr className="border-b border-line bg-chalk/60 text-[9px] font-bold uppercase tracking-[.1em] text-ink/45">
-                  <th className="px-4 py-3">Order</th>
-                  <th className="px-3 py-3">Pelanggan</th>
-                  <th className="px-3 py-3">Tanggal</th>
-                  <th className="px-3 py-3">Pembayaran</th>
-                  <th className="px-3 py-3">Total</th>
-                  <th className="px-3 py-3">Status</th>
-                  <th className="px-4 py-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((orderItem) => (
-                  <tr
-                    key={orderItem.id}
-                    onClick={() => setSelected(orderItem.id)}
-                    className="cursor-pointer border-b border-line/70 last:border-0 hover:bg-chalk/65"
-                  >
-                    <td className="price-number px-4 py-3 font-bold">
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          setSelected(orderItem.id)
-                        }}
-                        className="underline decoration-transparent underline-offset-2 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pitch"
-                        aria-label={`Buka detail pesanan ${orderItem.orderNumber}`}
-                      >
-                        {orderItem.orderNumber}
-                      </button>
-                    </td>
-                    <td className="px-3 py-3">
-                      <p className="font-semibold">{orderItem.buyerName}</p>
-                      <p className="mt-0.5 text-[10px] text-ink/45">{orderItem.buyerPhone}</p>
-                    </td>
-                    <td className="px-3 py-3 text-ink/55">
+          <>
+            {/* Mobile Card List (hidden on md:) */}
+            <div className="divide-y divide-line md:hidden">
+              {rows.map((orderItem) => (
+                <div
+                  key={orderItem.id}
+                  onClick={() => setSelected(orderItem.id)}
+                  className="cursor-pointer p-3.5 hover:bg-chalk/65 transition-colors"
+                >
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <span className="price-number font-bold text-xs text-ink">{orderItem.orderNumber}</span>
+                    <OrderTag status={orderItem.statusLabel as AdminOrder['status']} />
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-ink/65 mb-2">
+                    <div>
+                      <p className="font-semibold text-ink">{orderItem.buyerName}</p>
+                      <p className="text-[10px] text-ink/45">{orderItem.buyerPhone}</p>
+                    </div>
+                    <span className="text-[10px] text-ink/45">
                       {new Date(orderItem.createdAt).toLocaleDateString('id-ID', {
                         day: '2-digit',
                         month: 'short',
                       })}
-                    </td>
-                    <td className="px-3 py-3">
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t border-line/60">
+                    <div className="flex items-center gap-2">
                       <Tag tone={orderItem.paymentStatus === 'Lunas' ? 'good' : 'warn'}>
                         {orderItem.paymentStatus}
                       </Tag>
-                    </td>
-                    <td className="price-number px-3 py-3 font-semibold">
-                      {formatRupiah(orderItem.total)}
-                    </td>
-                    <td className="px-3 py-3">
-                      <OrderTag status={orderItem.statusLabel as AdminOrder['status']} />
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <ChevronRight size={15} className="inline text-ink/35" />
-                    </td>
+                      <span className="price-number font-bold text-xs text-ink">
+                        {formatRupiah(orderItem.total)}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        setSelected(orderItem.id)
+                      }}
+                      className="inline-flex items-center gap-1 border border-line bg-chalk px-2.5 py-1 text-[10px] font-bold uppercase tracking-[.08em] text-ink/75 hover:border-ink hover:text-ink"
+                    >
+                      Detail <ChevronRight size={12} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table (hidden on mobile) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full min-w-[760px] text-left text-xs">
+                <thead>
+                  <tr className="border-b border-line bg-chalk/60 text-[9px] font-bold uppercase tracking-[.1em] text-ink/45">
+                    <th className="px-4 py-3">Order</th>
+                    <th className="px-3 py-3">Pelanggan</th>
+                    <th className="px-3 py-3">Tanggal</th>
+                    <th className="px-3 py-3">Pembayaran</th>
+                    <th className="px-3 py-3">Total</th>
+                    <th className="px-3 py-3">Status</th>
+                    <th className="px-4 py-3" />
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {rows.map((orderItem) => (
+                    <tr
+                      key={orderItem.id}
+                      onClick={() => setSelected(orderItem.id)}
+                      className="cursor-pointer border-b border-line/70 last:border-0 hover:bg-chalk/65"
+                    >
+                      <td className="price-number px-4 py-3 font-bold">
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            setSelected(orderItem.id)
+                          }}
+                          className="underline decoration-transparent underline-offset-2 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pitch"
+                          aria-label={`Buka detail pesanan ${orderItem.orderNumber}`}
+                        >
+                          {orderItem.orderNumber}
+                        </button>
+                      </td>
+                      <td className="px-3 py-3">
+                        <p className="font-semibold">{orderItem.buyerName}</p>
+                        <p className="mt-0.5 text-[10px] text-ink/45">{orderItem.buyerPhone}</p>
+                      </td>
+                      <td className="px-3 py-3 text-ink/55">
+                        {new Date(orderItem.createdAt).toLocaleDateString('id-ID', {
+                          day: '2-digit',
+                          month: 'short',
+                        })}
+                      </td>
+                      <td className="px-3 py-3">
+                        <Tag tone={orderItem.paymentStatus === 'Lunas' ? 'good' : 'warn'}>
+                          {orderItem.paymentStatus}
+                        </Tag>
+                      </td>
+                      <td className="price-number px-3 py-3 font-semibold">
+                        {formatRupiah(orderItem.total)}
+                      </td>
+                      <td className="px-3 py-3">
+                        <OrderTag status={orderItem.statusLabel as AdminOrder['status']} />
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <ChevronRight size={15} className="inline text-ink/35" />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         ) : (
           <Empty
             title="Pesanan tidak ditemukan"
@@ -462,13 +521,175 @@ export function AdminOrders() {
 }
 
 type VoucherDraft = Omit<AdminVoucher, 'id' | 'used'>
-const blankVoucher = (): VoucherDraft => ({ code: '', type: 'Persen', value: 10, minimum: 0, starts: '2025-05-19', ends: '2025-06-30', quota: 100, active: true })
-function VoucherForm({ initial, onClose, onSave }: { initial?: AdminVoucher; onClose: () => void; onSave: (draft: VoucherDraft) => void }) {
-  const [draft, setDraft] = useState<VoucherDraft>(initial ? { code: initial.code, type: initial.type, value: initial.value, minimum: initial.minimum, starts: initial.starts, ends: initial.ends, quota: initial.quota, active: initial.active } : blankVoucher())
-  const update = <K extends keyof VoucherDraft>(key: K, value: VoucherDraft[K]) => setDraft(current => ({ ...current, [key]: value }))
-  return <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/45 sm:items-center sm:p-5" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}><section role="dialog" aria-modal="true" aria-labelledby="voucher-form-title" className="w-full max-w-2xl border border-line bg-chalk shadow-2xl"><div className="flex items-center justify-between border-b border-line bg-surface px-5 py-4"><div><p className="text-[9px] font-bold uppercase tracking-[.15em] text-pitch">Promosi toko</p><h2 id="voucher-form-title" className="display text-3xl">{initial ? 'Edit voucher' : 'Buat voucher'}</h2></div><button onClick={onClose} aria-label="Tutup form" className="inline-flex size-9 items-center justify-center border border-line"><X size={17}/></button></div><form onSubmit={event => { event.preventDefault(); onSave(draft) }} className="p-5"><div className="grid gap-4 sm:grid-cols-2"><label><span className={smallLabel}>Kode voucher</span><input required value={draft.code} onChange={event => update('code', event.target.value.toUpperCase().replace(/\s/g, ''))} className={`${inputClass} font-mono font-bold uppercase`} placeholder="CONTOH15"/></label><label><span className={smallLabel}>Tipe diskon</span><select value={draft.type} onChange={event => update('type', event.target.value as VoucherDraft['type'])} className={inputClass}><option>Persen</option><option>Nominal</option></select></label><label><span className={smallLabel}>Nilai {draft.type === 'Persen' ? '(%)' : '(Rp)'}</span><input required type="number" min="1" max={draft.type === 'Persen' ? 100 : undefined} value={draft.value} onChange={event => update('value', Number(event.target.value))} className={inputClass}/></label><label><span className={smallLabel}>Minimum belanja (Rp)</span><input required type="number" min="0" value={draft.minimum} onChange={event => update('minimum', Number(event.target.value))} className={inputClass}/></label><label><span className={smallLabel}>Mulai berlaku</span><input required type="date" value={draft.starts} onChange={event => update('starts', event.target.value)} className={inputClass}/></label><label><span className={smallLabel}>Berakhir</span><input required type="date" min={draft.starts} value={draft.ends} onChange={event => update('ends', event.target.value)} className={inputClass}/></label><label><span className={smallLabel}>Kuota penggunaan</span><input required type="number" min="1" value={draft.quota} onChange={event => update('quota', Number(event.target.value))} className={inputClass}/></label><label className="flex items-center gap-3 self-end pb-2"><input type="checkbox" checked={draft.active} onChange={event => update('active', event.target.checked)} className="size-4 accent-[var(--pitch)]"/><span className="text-xs font-semibold">Voucher aktif</span></label></div><div className="mt-5 flex justify-end gap-2 border-t border-line pt-4"><Button tone="light" onClick={onClose}>Batal</Button><Button type="submit">Simpan voucher <Check size={13}/></Button></div></form></section></div>
+const blankVoucher = (): VoucherDraft => ({
+  code: '',
+  type: 'Persen',
+  value: 10,
+  minimum: 0,
+  starts: '2025-05-19',
+  ends: '2025-06-30',
+  quota: 100,
+  active: true,
+})
+function VoucherForm({
+  initial,
+  onClose,
+  onSave,
+}: {
+  initial?: AdminVoucher
+  onClose: () => void
+  onSave: (draft: VoucherDraft) => void
+}) {
+  const [draft, setDraft] = useState<VoucherDraft>(
+    initial
+      ? {
+        code: initial.code,
+        type: initial.type,
+        value: initial.value,
+        minimum: initial.minimum,
+        starts: initial.starts,
+        ends: initial.ends,
+        quota: initial.quota,
+        active: initial.active,
+      }
+      : blankVoucher()
+  )
+  const update = <K extends keyof VoucherDraft>(key: K, value: VoucherDraft[K]) =>
+    setDraft((current) => ({ ...current, [key]: value }))
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/45 sm:items-center p-0 sm:p-5"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="voucher-form-title"
+        className="max-h-[94vh] overflow-y-auto w-full max-w-2xl border border-line bg-chalk shadow-2xl"
+      >
+        <div className="flex items-center justify-between border-b border-line bg-surface px-5 py-4">
+          <div>
+            <p className="text-[9px] font-bold uppercase tracking-[.15em] text-pitch">Promosi toko</p>
+            <h2 id="voucher-form-title" className="display text-2xl sm:text-3xl">
+              {initial ? 'Edit voucher' : 'Buat voucher'}
+            </h2>
+          </div>
+          <button onClick={onClose} aria-label="Tutup form" className="inline-flex size-9 items-center justify-center border border-line">
+            <X size={17} />
+          </button>
+        </div>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            onSave(draft)
+          }}
+          className="p-4 sm:p-5"
+        >
+          <div className="grid gap-3.5 sm:gap-4 sm:grid-cols-2">
+            <label>
+              <span className={smallLabel}>Kode voucher</span>
+              <input
+                required
+                value={draft.code}
+                onChange={(event) => update('code', event.target.value.toUpperCase().replace(/\s/g, ''))}
+                className={`${inputClass} font-mono font-bold uppercase`}
+                placeholder="CONTOH15"
+              />
+            </label>
+            <label>
+              <span className={smallLabel}>Tipe diskon</span>
+              <select
+                value={draft.type}
+                onChange={(event) => update('type', event.target.value as VoucherDraft['type'])}
+                className={inputClass}
+              >
+                <option>Persen</option>
+                <option>Nominal</option>
+              </select>
+            </label>
+            <label>
+              <span className={smallLabel}>Nilai {draft.type === 'Persen' ? '(%)' : '(Rp)'}</span>
+              <input
+                required
+                type="number"
+                min="1"
+                max={draft.type === 'Persen' ? 100 : undefined}
+                value={draft.value}
+                onChange={(event) => update('value', Number(event.target.value))}
+                className={inputClass}
+              />
+            </label>
+            <label>
+              <span className={smallLabel}>Minimum belanja (Rp)</span>
+              <input
+                required
+                type="number"
+                min="0"
+                value={draft.minimum}
+                onChange={(event) => update('minimum', Number(event.target.value))}
+                className={inputClass}
+              />
+            </label>
+            <label>
+              <span className={smallLabel}>Mulai berlaku</span>
+              <input
+                required
+                type="date"
+                value={draft.starts}
+                onChange={(event) => update('starts', event.target.value)}
+                className={inputClass}
+              />
+            </label>
+            <label>
+              <span className={smallLabel}>Berakhir</span>
+              <input
+                required
+                type="date"
+                min={draft.starts}
+                value={draft.ends}
+                onChange={(event) => update('ends', event.target.value)}
+                className={inputClass}
+              />
+            </label>
+            <label>
+              <span className={smallLabel}>Kuota penggunaan</span>
+              <input
+                required
+                type="number"
+                min="1"
+                value={draft.quota}
+                onChange={(event) => update('quota', Number(event.target.value))}
+                className={inputClass}
+              />
+            </label>
+            <label className="flex items-center gap-3 self-end pb-2">
+              <input
+                type="checkbox"
+                checked={draft.active}
+                onChange={(event) => update('active', event.target.checked)}
+                className="size-4 accent-[var(--pitch)]"
+              />
+              <span className="text-xs font-semibold">Voucher aktif</span>
+            </label>
+          </div>
+          <div className="mt-5 flex flex-col-reverse sm:flex-row justify-end gap-2 border-t border-line pt-4">
+            <Button tone="light" onClick={onClose}>
+              Batal
+            </Button>
+            <Button type="submit">
+              Simpan voucher <Check size={13} />
+            </Button>
+          </div>
+        </form>
+      </section>
+    </div>
+  )
 }
-function voucherValue(voucher: AdminVoucher) { return voucher.type === 'Persen' ? `${voucher.value}%` : formatRupiah(voucher.value) }
+function voucherValue(voucher: AdminVoucher) {
+  return voucher.type === 'Persen' ? `${voucher.value}%` : formatRupiah(voucher.value)
+}
 
 export function AdminVouchers() {
   const { vouchers, setVouchers } = useAdminStore()
@@ -497,7 +718,9 @@ export function AdminVouchers() {
           alert(err?.error?.userMessage || 'Gagal memperbarui voucher.')
           return
         }
-        setVouchers(current => current.map(item => item.id === form.item?.id ? { ...item, ...draft } : item))
+        setVouchers((current) =>
+          current.map((item) => (item.id === form.item?.id ? { ...item, ...draft } : item))
+        )
       } else {
         const res = await fetch('/api/admin/vouchers', {
           method: 'POST',
@@ -510,34 +733,255 @@ export function AdminVouchers() {
           return
         }
         const data = await res.json()
-        setVouchers(current => [{ ...draft, id: data.id || `v${Date.now()}`, used: 0 }, ...current])
+        setVouchers((current) => [{ ...draft, id: data.id || `v${Date.now()}`, used: 0 }, ...current])
       }
     } catch {
       alert('Terjadi kesalahan koneksi saat menyimpan voucher.')
     }
     setForm(null)
   }
-  return <><Heading eyebrow="Promosi" title="Voucher" detail="Atur kode diskon, masa berlaku, dan kuota promosi toko." action={<Button onClick={() => setForm({})}><span className="text-base leading-none">+</span> Buat voucher</Button>}/>
-    <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3"><div className={`${panel} p-3.5`}><p className="text-[9px] font-bold uppercase tracking-[.12em] text-ink/50">Semua voucher</p><p className="price-number mt-1 text-2xl font-bold">{vouchers.length}</p></div><div className={`${panel} p-3.5`}><p className="text-[9px] font-bold uppercase tracking-[.12em] text-ink/50">Sedang aktif</p><p className="price-number mt-1 text-2xl font-bold text-pitch">{vouchers.filter(item => item.active).length}</p></div><div className={`${panel} col-span-2 p-3.5 sm:col-span-1`}><p className="text-[9px] font-bold uppercase tracking-[.12em] text-ink/50">Total digunakan</p><p className="price-number mt-1 text-2xl font-bold">{vouchers.reduce((sum, item) => sum + item.used, 0)}</p></div></div>
-    <section className={panel}><div className="flex items-center justify-between border-b border-line px-4 py-3"><div><h2 className="display text-2xl leading-none">Daftar voucher</h2><p className="mt-1 text-[10px] text-ink/45">Status dan kuota promosi saat ini.</p></div><span className="inline-flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[.1em] text-ink/45"><TicketPercent size={13}/> Kode promosi</span></div>{vouchers.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-xs"><thead><tr className="border-b border-line bg-chalk/60 text-[9px] font-bold uppercase tracking-[.1em] text-ink/45"><th className="px-4 py-3">Kode</th><th className="px-3 py-3">Diskon</th><th className="px-3 py-3">Min. belanja</th><th className="px-3 py-3">Masa berlaku</th><th className="px-3 py-3">Kuota</th><th className="px-3 py-3">Status</th><th className="px-4 py-3 text-right">Aksi</th></tr></thead><tbody>{vouchers.map(voucher => <tr key={voucher.id} className="border-b border-line/70 last:border-0 hover:bg-chalk/55"><td className="px-4 py-3"><span className="inline-flex border border-dashed border-pitch/50 bg-pitch/[.035] px-2 py-1 font-mono text-[11px] font-bold tracking-[.08em] text-pitch">{voucher.code}</span></td><td className="price-number px-3 py-3 font-bold">{voucherValue(voucher)}</td><td className="price-number px-3 py-3">{formatRupiah(voucher.minimum)}</td><td className="px-3 py-3 text-[10px] text-ink/55">{new Date(`${voucher.starts}T00:00:00`).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })} – {new Date(`${voucher.ends}T00:00:00`).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}</td><td className="px-3 py-3"><span className="price-number font-semibold">{voucher.used}</span><span className="text-ink/40"> / {voucher.quota}</span><div className="mt-1 h-1 w-20 bg-line"><span className="block h-full bg-pitch" style={{ width: `${Math.min(100, voucher.quota ? voucher.used / voucher.quota * 100 : 0)}%` }}/></div></td><td className="px-3 py-3">{voucher.active ? <Tag tone="good">Aktif</Tag> : <Tag>Nonaktif</Tag>}</td><td className="px-4 py-3"><div className="flex justify-end gap-1"><button aria-label={`Edit ${voucher.code}`} onClick={() => setForm({ item: voucher })} className="inline-flex min-h-8 border border-line bg-surface px-2.5 text-[9px] font-bold uppercase tracking-[.08em] hover:border-ink">Edit</button><button aria-label={`Hapus ${voucher.code}`} onClick={async () => {
-      if (window.confirm(`Hapus voucher ${voucher.code}?`)) {
-        try {
-          const res = await fetch(`/api/admin/vouchers/${voucher.id}`, { method: 'DELETE' })
-          if (!res.ok) {
-            const err = await res.json().catch(() => null)
-            alert(err?.error?.userMessage || 'Gagal menghapus voucher.')
-            return
-          }
-          const data = await res.json()
-          if (data?.action === 'deactivated') {
-            setVouchers(current => current.map(item => item.id === voucher.id ? { ...item, active: false } : item))
-            alert(`Voucher ${voucher.code} telah dinonaktifkan karena memiliki riwayat penggunaan.`)
-          } else {
-            setVouchers(current => current.filter(item => item.id !== voucher.id))
-          }
-        } catch {
-          alert('Gagal menghapus voucher.')
+
+  return (
+    <>
+      <Heading
+        eyebrow="Promosi"
+        title="Voucher"
+        detail="Atur kode diskon, masa berlaku, dan kuota promosi toko."
+        action={
+          <Button onClick={() => setForm({})} type="button">
+            <span className="text-base leading-none">+</span> Buat voucher
+          </Button>
         }
-      }
-    }} className="inline-flex size-8 items-center justify-center text-ink/35 hover:text-flare"><Trash2 size={14}/></button></div></td></tr>)}</tbody></table></div> : <Empty title="Belum ada voucher" detail="Buat kode promo pertama untuk toko JPSCO."/>}<div className="border-t border-line px-4 py-3 text-[10px] text-ink/45">{vouchers.length} kode promosi · data terhubung ke sistem</div></section>{form && <VoucherForm initial={form.item} onClose={() => setForm(null)} onSave={save}/>}</>
+      />
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-2.5 sm:grid-cols-3">
+        <div className={`${panel} p-3 sm:p-3.5`}>
+          <p className="text-[9px] font-bold uppercase tracking-[.12em] text-ink/50">Semua voucher</p>
+          <p className="price-number mt-1 text-xl sm:text-2xl font-bold">{vouchers.length}</p>
+        </div>
+        <div className={`${panel} p-3 sm:p-3.5`}>
+          <p className="text-[9px] font-bold uppercase tracking-[.12em] text-ink/50">Sedang aktif</p>
+          <p className="price-number mt-1 text-xl sm:text-2xl font-bold text-pitch">
+            {vouchers.filter((item) => item.active).length}
+          </p>
+        </div>
+        <div className={`${panel} col-span-2 p-3 sm:p-3.5 sm:col-span-1`}>
+          <p className="text-[9px] font-bold uppercase tracking-[.12em] text-ink/50">Total digunakan</p>
+          <p className="price-number mt-1 text-xl sm:text-2xl font-bold">
+            {vouchers.reduce((sum, item) => sum + item.used, 0)}
+          </p>
+        </div>
+      </div>
+
+      <section className={panel}>
+        <div className="flex items-center justify-between border-b border-line px-3.5 py-3 sm:px-4">
+          <div>
+            <h2 className="display text-xl sm:text-2xl leading-none">Daftar voucher</h2>
+            <p className="mt-1 text-[10px] text-ink/45">Status dan kuota promosi saat ini.</p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[.1em] text-ink/45">
+            <TicketPercent size={13} /> Kode promosi
+          </span>
+        </div>
+
+        {vouchers.length ? (
+          <>
+            {/* Mobile Card List (hidden on md:) */}
+            <div className="divide-y divide-line md:hidden">
+              {vouchers.map((voucher) => (
+                <div key={voucher.id} className="p-3.5 hover:bg-chalk/55 transition-colors">
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="inline-flex border border-dashed border-pitch/50 bg-pitch/[.035] px-2 py-0.5 font-mono text-xs font-bold tracking-[.08em] text-pitch">
+                      {voucher.code}
+                    </span>
+                    {voucher.active ? <Tag tone="good">Aktif</Tag> : <Tag>Nonaktif</Tag>}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 text-xs mb-2">
+                    <div>
+                      <span className="text-[10px] text-ink/45 block">Diskon</span>
+                      <span className="price-number font-bold text-xs text-ink">{voucherValue(voucher)}</span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-[10px] text-ink/45 block">Min. belanja</span>
+                      <span className="price-number text-xs text-ink/75">{formatRupiah(voucher.minimum)}</span>
+                    </div>
+                  </div>
+
+                  <p className="text-[10px] text-ink/50 mb-2.5">
+                    Masa berlaku:{' '}
+                    {new Date(`${voucher.starts}T00:00:00`).toLocaleDateString('id-ID', {
+                      day: '2-digit',
+                      month: 'short',
+                    })}{' '}
+                    –{' '}
+                    {new Date(`${voucher.ends}T00:00:00`).toLocaleDateString('id-ID', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                    })}
+                  </p>
+
+                  <div className="flex items-center justify-between pt-2 border-t border-line/60">
+                    <div>
+                      <span className="text-[10px] text-ink/50">
+                        Kuota: <strong className="text-ink">{voucher.used}</strong> / {voucher.quota}
+                      </span>
+                      <div className="mt-1 h-1.5 w-24 bg-line rounded-full overflow-hidden">
+                        <span
+                          className="block h-full bg-pitch"
+                          style={{
+                            width: `${Math.min(100, voucher.quota ? (voucher.used / voucher.quota) * 100 : 0)}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        aria-label={`Edit ${voucher.code}`}
+                        onClick={() => setForm({ item: voucher })}
+                        className="inline-flex min-h-8 items-center border border-line bg-surface px-2.5 text-[9px] font-bold uppercase tracking-[.08em] hover:border-ink"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        aria-label={`Hapus ${voucher.code}`}
+                        onClick={async () => {
+                          if (window.confirm(`Hapus voucher ${voucher.code}?`)) {
+                            try {
+                              const res = await fetch(`/api/admin/vouchers/${voucher.id}`, { method: 'DELETE' })
+                              if (!res.ok) {
+                                const err = await res.json().catch(() => null)
+                                alert(err?.error?.userMessage || 'Gagal menghapus voucher.')
+                                return
+                              }
+                              const data = await res.json()
+                              if (data?.action === 'deactivated') {
+                                setVouchers((current) =>
+                                  current.map((item) => (item.id === voucher.id ? { ...item, active: false } : item))
+                                )
+                                alert(`Voucher ${voucher.code} telah dinonaktifkan karena memiliki riwayat penggunaan.`)
+                              } else {
+                                setVouchers((current) => current.filter((item) => item.id !== voucher.id))
+                              }
+                            } catch {
+                              alert('Gagal menghapus voucher.')
+                            }
+                          }
+                        }}
+                        className="inline-flex size-8 items-center justify-center border border-line text-ink/35 hover:text-flare"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table (hidden on mobile) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full min-w-[760px] text-left text-xs">
+                <thead>
+                  <tr className="border-b border-line bg-chalk/60 text-[9px] font-bold uppercase tracking-[.1em] text-ink/45">
+                    <th className="px-4 py-3">Kode</th>
+                    <th className="px-3 py-3">Diskon</th>
+                    <th className="px-3 py-3">Min. belanja</th>
+                    <th className="px-3 py-3">Masa berlaku</th>
+                    <th className="px-3 py-3">Kuota</th>
+                    <th className="px-3 py-3">Status</th>
+                    <th className="px-4 py-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {vouchers.map((voucher) => (
+                    <tr key={voucher.id} className="border-b border-line/70 last:border-0 hover:bg-chalk/55">
+                      <td className="px-4 py-3">
+                        <span className="inline-flex border border-dashed border-pitch/50 bg-pitch/[.035] px-2 py-1 font-mono text-[11px] font-bold tracking-[.08em] text-pitch">
+                          {voucher.code}
+                        </span>
+                      </td>
+                      <td className="price-number px-3 py-3 font-bold">{voucherValue(voucher)}</td>
+                      <td className="price-number px-3 py-3">{formatRupiah(voucher.minimum)}</td>
+                      <td className="px-3 py-3 text-[10px] text-ink/55">
+                        {new Date(`${voucher.starts}T00:00:00`).toLocaleDateString('id-ID', {
+                          day: '2-digit',
+                          month: 'short',
+                        })}{' '}
+                        –{' '}
+                        {new Date(`${voucher.ends}T00:00:00`).toLocaleDateString('id-ID', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
+                      </td>
+                      <td className="px-3 py-3">
+                        <span className="price-number font-semibold">{voucher.used}</span>
+                        <span className="text-ink/40"> / {voucher.quota}</span>
+                        <div className="mt-1 h-1 w-20 bg-line">
+                          <span
+                            className="block h-full bg-pitch"
+                            style={{
+                              width: `${Math.min(100, voucher.quota ? (voucher.used / voucher.quota) * 100 : 0)}%`,
+                            }}
+                          />
+                        </div>
+                      </td>
+                      <td className="px-3 py-3">{voucher.active ? <Tag tone="good">Aktif</Tag> : <Tag>Nonaktif</Tag>}</td>
+                      <td className="px-4 py-3">
+                        <div className="flex justify-end gap-1">
+                          <button
+                            aria-label={`Edit ${voucher.code}`}
+                            onClick={() => setForm({ item: voucher })}
+                            className="inline-flex min-h-8 border border-line bg-surface px-2.5 text-[9px] font-bold uppercase tracking-[.08em] hover:border-ink"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            aria-label={`Hapus ${voucher.code}`}
+                            onClick={async () => {
+                              if (window.confirm(`Hapus voucher ${voucher.code}?`)) {
+                                try {
+                                  const res = await fetch(`/api/admin/vouchers/${voucher.id}`, { method: 'DELETE' })
+                                  if (!res.ok) {
+                                    const err = await res.json().catch(() => null)
+                                    alert(err?.error?.userMessage || 'Gagal menghapus voucher.')
+                                    return
+                                  }
+                                  const data = await res.json()
+                                  if (data?.action === 'deactivated') {
+                                    setVouchers((current) =>
+                                      current.map((item) => (item.id === voucher.id ? { ...item, active: false } : item))
+                                    )
+                                    alert(`Voucher ${voucher.code} telah dinonaktifkan karena memiliki riwayat penggunaan.`)
+                                  } else {
+                                    setVouchers((current) => current.filter((item) => item.id !== voucher.id))
+                                  }
+                                } catch {
+                                  alert('Gagal menghapus voucher.')
+                                }
+                              }
+                            }}
+                            className="inline-flex size-8 items-center justify-center text-ink/35 hover:text-flare"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : (
+          <Empty title="Belum ada voucher" detail="Buat kode promo pertama untuk toko JPSCO." />
+        )}
+        <div className="border-t border-line px-4 py-3 text-[10px] text-ink/45">
+          {vouchers.length} kode promosi · data terhubung ke sistem
+        </div>
+      </section>
+      {form && <VoucherForm initial={form.item} onClose={() => setForm(null)} onSave={save} />}
+    </>
+  )
 }
