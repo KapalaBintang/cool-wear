@@ -152,6 +152,7 @@ export class SupabaseOrderRepository implements OrderRepository {
       createdAt: orderRow.created_at,
       serverNow: new Date().toISOString(),
       paymentNeedsAttention,
+      trackingNumber: orderRow.tracking_number,
       items: itemsRows.map((it) => ({
         productName: it.product_name,
         size: it.size,

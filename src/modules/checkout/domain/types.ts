@@ -82,6 +82,7 @@ export interface BuyerOrderDto {
   createdAt: string
   serverNow: string
   paymentNeedsAttention?: boolean
+  trackingNumber?: string | null
   items: BuyerOrderItemDto[]
   payment?: BuyerOrderPaymentDto | null
 }

@@ -995,9 +995,19 @@ export function OrderSuccessPage() {
                   </>
                 )}
               </p>
-              <p className="mt-2 text-xs text-ink/55">
-                {order.courier.toUpperCase()} {order.courierService}
-              </p>
+              <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-ink/65">
+                <span className="font-bold uppercase text-ink">
+                  {order.courier.toUpperCase()} {order.courierService}
+                </span>
+                <span>·</span>
+                <span className="font-medium">Ongkir: {formatRupiah(order.shippingCost)}</span>
+              </div>
+              {order.trackingNumber && (
+                <div className="mt-3 inline-flex items-center gap-2 border border-pitch/30 bg-pitch/5 px-3 py-1.5 text-xs text-pitch">
+                  <span className="font-bold uppercase tracking-wider text-[10px]">Nomor Resi:</span>
+                  <span className="font-mono font-bold">{order.trackingNumber}</span>
+                </div>
+              )}
             </div>
 
             <a
@@ -1025,8 +1035,24 @@ export function OrderSuccessPage() {
                 </div>
               ))}
             </div>
-            <div className="mt-4 flex justify-between border-t border-line pt-4 text-sm font-bold">
-              <span>Total</span>
+            <div className="mt-4 flex flex-col gap-1.5 border-t border-line pt-4 text-xs text-ink/65">
+              <div className="flex justify-between">
+                <span>Subtotal</span>
+                <span className="price-number font-medium">{formatRupiah(order.subtotal)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Ongkos Kirim ({order.courier.toUpperCase()})</span>
+                <span className="price-number font-medium">{formatRupiah(order.shippingCost)}</span>
+              </div>
+              {order.discount > 0 && (
+                <div className="flex justify-between text-pitch font-medium">
+                  <span>Diskon Voucher</span>
+                  <span className="price-number">-{formatRupiah(order.discount)}</span>
+                </div>
+              )}
+            </div>
+            <div className="mt-3 flex justify-between border-t border-line pt-3 text-sm font-bold">
+              <span>Total Tagihan</span>
               <span className="price-number text-pitch">{formatRupiah(order.total)}</span>
             </div>
           </aside>
