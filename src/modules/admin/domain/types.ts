@@ -38,6 +38,11 @@ export type AdminOrderSummary = {
   trackingNumber: string | null
   createdAt: string
   itemCount: number
+  courier?: string | null
+  courierService?: string | null
+  shippingCost?: number | null
+  cityName?: string | null
+  provinceName?: string | null
 }
 
 export type AdminOrderItem = {
@@ -72,6 +77,7 @@ export type AdminOrderDetail = {
     districtName: string | null
     subdistrictName: string | null
     postalCode: string | null
+    destinationLabel?: string | null
     note: string | null
   }
   shipping: {

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import useSWR from 'swr'
-import { AlertCircle, CalendarDays, Check, ChevronRight, CreditCard, Loader2, Search, TicketPercent, Trash2, Truck, UserRound, X } from 'lucide-react'
+import { AlertCircle, CalendarDays, Check, ChevronRight, Clock, Copy, CreditCard, ExternalLink, Loader2, MapPin, Package, Phone, Search, TicketPercent, Trash2, Truck, UserRound, X } from 'lucide-react'
 import { formatRupiah } from '@/lib/mock-data'
 import { useAdminStore } from '@/components/admin/admin-shell'
 import type { AdminOrder, AdminVoucher } from '@/lib/admin-data'
@@ -67,6 +67,9 @@ function OrderDrawer({
   const [selectedStatus, setSelectedStatus] = useState<string>('')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [copiedOrder, setCopiedOrder] = useState(false)
+  const [copiedVa, setCopiedVa] = useState(false)
+  const [copiedAddress, setCopiedAddress] = useState(false)
 
   // Initialize tracking and status when order loads
   useEffect(() => {
@@ -84,6 +87,21 @@ function OrderDrawer({
     'Selesai': 'completed',
     'Dibatalkan': 'cancelled',
     'Kedaluwarsa': 'expired',
+  }
+
+  const handleCopy = (text: string, type: 'order' | 'va' | 'address') => {
+    if (!text || typeof navigator === 'undefined') return
+    navigator.clipboard.writeText(text)
+    if (type === 'order') {
+      setCopiedOrder(true)
+      setTimeout(() => setCopiedOrder(false), 2000)
+    } else if (type === 'va') {
+      setCopiedVa(true)
+      setTimeout(() => setCopiedVa(false), 2000)
+    } else if (type === 'address') {
+      setCopiedAddress(true)
+      setTimeout(() => setCopiedAddress(false), 2000)
+    }
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -123,9 +141,35 @@ function OrderDrawer({
     }
   }
 
+  const totalItemsCount = order?.items.reduce((sum, item) => sum + item.qty, 0) ?? 0
+  const totalWeightGram =
+    order?.items.reduce((sum, item) => sum + (item.weightGram || 0) * item.qty, 0) ?? 0
+  const displayWeight =
+    totalWeightGram >= 1000
+      ? `${(totalWeightGram / 1000).toLocaleString('id-ID', { maximumFractionDigits: 2 })} kg`
+      : `${totalWeightGram.toLocaleString('id-ID')} gram`
+
+  // Format clean phone for WhatsApp
+  const cleanPhone = order?.buyer.phone.replace(/[^0-9]/g, '') || ''
+  const waNumber = cleanPhone.startsWith('0') ? `62${cleanPhone.slice(1)}` : cleanPhone
+
+  // Full address plain text for copying
+  const fullAddressText = order
+    ? [
+        `Penerima: ${order.buyer.name} (${order.buyer.phone})`,
+        `Alamat: ${order.buyer.addressLine}`,
+        [order.buyer.subdistrictName ? `Kel. ${order.buyer.subdistrictName}` : null, order.buyer.districtName ? `Kec. ${order.buyer.districtName}` : null].filter(Boolean).join(', '),
+        [order.buyer.cityName, order.buyer.provinceName].filter(Boolean).join(', ') + (order.buyer.postalCode ? ` ${order.buyer.postalCode}` : ''),
+        order.buyer.destinationLabel ? `Area: ${order.buyer.destinationLabel}` : null,
+        order.buyer.note ? `Catatan: ${order.buyer.note}` : null,
+      ]
+        .filter(Boolean)
+        .join('\n')
+    : ''
+
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-ink/40"
+      className="fixed inset-0 z-50 flex justify-end bg-ink/40 backdrop-blur-xs transition-opacity"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
@@ -134,21 +178,33 @@ function OrderDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="order-drawer-title"
-        className="flex h-full w-full max-w-[530px] flex-col border-l border-line bg-chalk shadow-2xl"
+        className="flex h-full w-full max-w-[580px] flex-col border-l border-line bg-chalk shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-line bg-surface px-5 py-4">
           <div>
             <p className="text-[9px] font-bold uppercase tracking-[.15em] text-pitch">
-              Detail pesanan
+              Detail Pesanan
             </p>
-            <h2 id="order-drawer-title" className="price-number mt-0.5 text-2xl font-bold">
-              {order?.orderNumber || 'Memuat...'}
-            </h2>
+            <div className="mt-0.5 flex items-center gap-2">
+              <h2 id="order-drawer-title" className="price-number text-2xl font-bold">
+                {order?.orderNumber || 'Memuat...'}
+              </h2>
+              {order && (
+                <button
+                  type="button"
+                  onClick={() => handleCopy(order.orderNumber, 'order')}
+                  title="Salin No. Pesanan"
+                  className="inline-flex size-6 items-center justify-center border border-line bg-chalk text-ink/55 hover:border-pitch hover:text-pitch"
+                >
+                  {copiedOrder ? <Check size={12} className="text-pitch" /> : <Copy size={12} />}
+                </button>
+              )}
+            </div>
           </div>
           <button
             onClick={onClose}
             aria-label="Tutup detail pesanan"
-            className="inline-flex size-9 items-center justify-center border border-line"
+            className="inline-flex size-9 items-center justify-center border border-line hover:border-ink hover:text-ink"
           >
             <X size={17} />
           </button>
@@ -159,147 +215,324 @@ function OrderDrawer({
             <Loader2 size={24} className="animate-spin text-ink/45" />
           </div>
         ) : (
-          <div className="flex-1 overflow-y-auto p-5">
-            <div className="flex items-center justify-between gap-3 border-b border-line pb-4">
-              <OrderTag status={order.statusLabel as AdminOrder['status']} />
-              <span className="text-[10px] text-ink/50">
+          <div className="flex-1 space-y-6 overflow-y-auto p-5 text-ink">
+            {/* Order Status & Timestamps */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-4">
+              <div className="flex items-center gap-2">
+                <OrderTag status={order.statusLabel as AdminOrder['status']} />
+                <Tag tone={order.payment?.isPaid ? 'good' : 'warn'}>
+                  {order.payment?.isPaid ? 'Lunas' : 'Menunggu Bayar'}
+                </Tag>
+              </div>
+              <span className="flex items-center gap-1.5 text-[11px] text-ink/55">
+                <Clock size={12} />
                 {new Date(order.createdAt).toLocaleDateString('id-ID', {
                   day: 'numeric',
                   month: 'short',
                   year: 'numeric',
                   hour: '2-digit',
                   minute: '2-digit',
-                })}
+                })}{' '}
+                WIB
               </span>
             </div>
 
             {error && (
               <div
                 role="alert"
-                className="mt-4 flex items-start gap-2 border border-flare/30 bg-flare/5 p-3 text-xs text-flare"
+                className="flex items-start gap-2 border border-flare/30 bg-flare/5 p-3 text-xs text-flare"
               >
                 <AlertCircle size={15} className="mt-0.5 shrink-0" />
                 <span>{error}</span>
               </div>
             )}
 
-            <section className="border-b border-line py-4">
-              <h3 className="display mb-3 flex items-center gap-2 text-xl">
-                <UserRound size={15} /> Pembeli
-              </h3>
-              <p className="text-sm font-semibold">{order.buyer.name}</p>
-              <p className="mt-1 text-xs text-ink/55">
-                {order.buyer.email || '-'} · {order.buyer.phone}
-              </p>
-              <p className="mt-3 text-xs leading-5 text-ink/65">
-                {order.buyer.addressLine}
-                <br />
-                {[order.buyer.districtName, order.buyer.cityName, order.buyer.provinceName]
-                  .filter(Boolean)
-                  .join(', ')}{' '}
-                {order.buyer.postalCode}
-              </p>
-              {order.buyer.note && (
-                <p className="mt-2 border-l-2 border-line pl-2 text-[11px] italic text-ink/50">
-                  Catatan: {order.buyer.note}
-                </p>
-              )}
-            </section>
+            {/* Section 1: Rincian Pengiriman & Logistik */}
+            <section className="border border-line bg-surface p-4">
+              <div className="mb-3.5 flex items-center justify-between">
+                <h3 className="display flex items-center gap-2 text-lg">
+                  <Truck size={16} className="text-pitch" /> Pengiriman & Kurir
+                </h3>
+                <span className="border border-line bg-chalk px-2 py-0.5 text-[10px] font-bold uppercase tracking-[.08em] text-ink/70">
+                  {order.shipping.courier} · {order.shipping.service}
+                </span>
+              </div>
 
-            <section className="border-b border-line py-4">
-              <h3 className="display mb-2 flex items-center gap-2 text-xl">
-                <CreditCard size={15} /> Pembayaran
-              </h3>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-ink/55">Status pembayaran</span>
-                <Tag tone={order.payment?.isPaid ? 'good' : 'warn'}>
-                  {order.payment?.isPaid ? 'Lunas' : 'Menunggu'}
-                </Tag>
-              </div>
-              <div className="mt-2 flex items-center justify-between text-xs text-ink/60">
-                <span>Metode</span>
-                <span className="font-mono uppercase">{order.payment?.method || '-'}</span>
-              </div>
-              {order.payment?.vaNumber && (
-                <div className="mt-1 flex items-center justify-between text-xs text-ink/60">
-                  <span>No. Virtual Account</span>
-                  <span className="font-mono font-bold">{order.payment.vaNumber}</span>
+              <div className="grid grid-cols-2 gap-3 border-t border-line/60 pt-3 text-xs">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[.1em] text-ink/50">
+                    Biaya Ongkos Kirim
+                  </p>
+                  <p className="price-number mt-0.5 text-base font-bold text-pitch">
+                    {formatRupiah(order.shipping.cost)}
+                  </p>
                 </div>
-              )}
-              <p className="mt-3 flex items-center justify-between text-xs">
-                <span className="text-ink/55">Total pesanan</span>
-                <span className="price-number text-base font-bold">
-                  {formatRupiah(order.total)}
-                </span>
-              </p>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[.1em] text-ink/50">
+                    Estimasi Tiba
+                  </p>
+                  <p className="mt-0.5 font-semibold text-ink">
+                    {order.shipping.etd ? `${order.shipping.etd} hari kerja` : 'Standar kurir'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[.1em] text-ink/50">
+                    Total Berat Paket
+                  </p>
+                  <p className="mt-0.5 font-semibold text-ink">{displayWeight}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[.1em] text-ink/50">
+                    Status Resi
+                  </p>
+                  <p className="mt-0.5 font-mono text-xs font-semibold text-ink">
+                    {order.shipping.trackingNumber || 'Belum diinput'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Form Input Resi & Update Status */}
+              <form onSubmit={handleSubmit} className="mt-4 border-t border-line/60 pt-4">
+                <label className="mb-3 block">
+                  <span className={smallLabel}>Nomor Resi Pengiriman</span>
+                  <input
+                    value={tracking}
+                    onChange={(event) => setTracking(event.target.value)}
+                    className={inputClass}
+                    placeholder="Contoh: JNE1234567890 / SICEPAT..."
+                  />
+                </label>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
+                  <label className="block">
+                    <span className={smallLabel}>Ubah Status Pesanan</span>
+                    <select
+                      value={selectedStatus}
+                      onChange={(event) => setSelectedStatus(event.target.value)}
+                      className="min-h-10 w-full border border-line bg-chalk px-3 text-sm font-medium outline-none transition focus:border-pitch"
+                    >
+                      <option value="Perlu diproses">Perlu diproses</option>
+                      <option value="Diproses">Diproses</option>
+                      <option value="Dikirim">Dikirim</option>
+                      <option value="Selesai">Selesai</option>
+                      <option value="Dibatalkan">Dibatalkan</option>
+                    </select>
+                  </label>
+                  <Button type="submit" disabled={loading} className="w-full">
+                    {loading ? 'Menyimpan...' : 'Update Status & Resi'} <Check size={13} />
+                  </Button>
+                </div>
+              </form>
             </section>
 
-            <section className="border-b border-line py-4">
-              <h3 className="display mb-3 text-xl">
-                Item pesanan{' '}
-                <span className="font-sans text-xs font-normal text-ink/45">
-                  · {order.items.length} item
-                </span>
+            {/* Section 2: Alamat Lengkap & Penerima */}
+            <section className="border border-line bg-surface p-4">
+              <div className="mb-3 flex items-center justify-between">
+                <h3 className="display flex items-center gap-2 text-lg">
+                  <MapPin size={16} className="text-pitch" /> Alamat Lengkap & Penerima
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => handleCopy(fullAddressText, 'address')}
+                  className="inline-flex items-center gap-1 border border-line bg-chalk px-2 py-1 text-[10px] font-bold uppercase tracking-[.08em] text-ink/75 hover:border-pitch hover:text-pitch"
+                >
+                  {copiedAddress ? (
+                    <>
+                      <Check size={11} className="text-pitch" /> Tersalin
+                    </>
+                  ) : (
+                    <>
+                      <Copy size={11} /> Salin Alamat
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <div className="space-y-3 text-xs">
+                {/* Recipient & Contact */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/60 pb-2.5">
+                  <div>
+                    <p className="text-sm font-bold text-ink">{order.buyer.name}</p>
+                    <p className="mt-0.5 text-xs text-ink/65">{order.buyer.email || '-'}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-medium text-ink">{order.buyer.phone}</span>
+                    {cleanPhone && (
+                      <a
+                        href={`https://wa.me/${waNumber}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100"
+                      >
+                        WhatsApp <ExternalLink size={10} />
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                {/* Structured Destination Address */}
+                <div className="space-y-1.5 leading-relaxed text-ink/85">
+                  <p className="font-semibold text-ink">{order.buyer.addressLine}</p>
+                  {(order.buyer.subdistrictName || order.buyer.districtName) && (
+                    <p className="text-ink/70">
+                      {[
+                        order.buyer.subdistrictName ? `Kel. ${order.buyer.subdistrictName}` : null,
+                        order.buyer.districtName ? `Kec. ${order.buyer.districtName}` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
+                    </p>
+                  )}
+                  <p className="text-ink/70">
+                    {[order.buyer.cityName, order.buyer.provinceName].filter(Boolean).join(', ')}
+                    {order.buyer.postalCode && (
+                      <span className="font-mono font-bold text-ink"> · {order.buyer.postalCode}</span>
+                    )}
+                  </p>
+                  {order.buyer.destinationLabel && (
+                    <div className="mt-2 inline-block border border-line bg-chalk px-2.5 py-1 text-[11px] text-ink/65">
+                      <span className="font-semibold text-ink">Destinasi Ekspedisi:</span>{' '}
+                      {order.buyer.destinationLabel}
+                    </div>
+                  )}
+                </div>
+
+                {/* Buyer Special Note */}
+                {order.buyer.note && (
+                  <div className="mt-2.5 border-l-2 border-pitch/60 bg-pitch/5 p-2.5 text-xs">
+                    <p className="text-[10px] font-bold uppercase tracking-[.1em] text-pitch">
+                      Catatan Khusus Pembeli:
+                    </p>
+                    <p className="mt-0.5 italic text-ink/80">{order.buyer.note}</p>
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {/* Section 3: Rincian Pembayaran & Finansial */}
+            <section className="border border-line bg-surface p-4">
+              <h3 className="display mb-3.5 flex items-center gap-2 text-lg">
+                <CreditCard size={16} className="text-pitch" /> Rincian Pembayaran & Finansial
               </h3>
-              <div className="flex flex-col divide-y divide-line">
+
+              <div className="space-y-2 border-b border-line/60 pb-3 text-xs text-ink/70">
+                <div className="flex items-center justify-between">
+                  <span>Status Pembayaran</span>
+                  <Tag tone={order.payment?.isPaid ? 'good' : 'warn'}>
+                    {order.payment?.isPaid ? 'Lunas' : 'Menunggu Pembayaran'}
+                  </Tag>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span>Metode Pembayaran</span>
+                  <span className="font-mono font-medium uppercase text-ink">
+                    {order.payment?.method || '-'}
+                  </span>
+                </div>
+                {order.payment?.vaNumber && (
+                  <div className="flex items-center justify-between">
+                    <span>No. Virtual Account</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono font-bold text-ink">
+                        {order.payment.vaNumber}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(order.payment?.vaNumber || '', 'va')}
+                        className="inline-flex size-5 items-center justify-center border border-line bg-chalk text-ink/60 hover:text-pitch"
+                        title="Salin No. VA"
+                      >
+                        {copiedVa ? <Check size={10} className="text-pitch" /> : <Copy size={10} />}
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {order.paidAt && (
+                  <div className="flex items-center justify-between">
+                    <span>Waktu Lunas</span>
+                    <span className="text-ink">
+                      {new Date(order.paidAt).toLocaleDateString('id-ID', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}{' '}
+                      WIB
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Financial Calculation Breakdown */}
+              <div className="mt-3.5 space-y-2 text-xs">
+                <div className="flex items-center justify-between text-ink/70">
+                  <span>Subtotal Produk ({totalItemsCount} pcs)</span>
+                  <span className="price-number font-medium text-ink">
+                    {formatRupiah(order.subtotal)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-ink/70">
+                  <span>
+                    Biaya Ongkir ({order.shipping.courier.toUpperCase()} {order.shipping.service})
+                  </span>
+                  <span className="price-number font-medium text-ink">
+                    {formatRupiah(order.shipping.cost)}
+                  </span>
+                </div>
+                {order.discount > 0 && (
+                  <div className="flex items-center justify-between font-medium text-emerald-700">
+                    <span>Diskon Voucher</span>
+                    <span className="price-number">- {formatRupiah(order.discount)}</span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between border-t border-line/80 pt-2.5 text-sm">
+                  <span className="font-bold text-ink">Total Pembayaran</span>
+                  <span className="price-number text-lg font-bold text-pitch">
+                    {formatRupiah(order.total)}
+                  </span>
+                </div>
+              </div>
+            </section>
+
+            {/* Section 4: Item Pesanan */}
+            <section className="border border-line bg-surface p-4">
+              <div className="mb-3 flex items-center justify-between">
+                <h3 className="display flex items-center gap-2 text-lg">
+                  <Package size={16} className="text-pitch" /> Item Pesanan
+                </h3>
+                <span className="text-[11px] text-ink/50">
+                  {order.items.length} variasi · {totalItemsCount} pcs ({displayWeight})
+                </span>
+              </div>
+
+              <div className="divide-y divide-line/60">
                 {order.items.map((item, index) => (
-                  <div key={`${item.productName}-${index}`} className="flex items-center gap-3 py-2.5">
+                  <div key={`${item.id || item.productName}-${index}`} className="flex items-start justify-between gap-3 py-3">
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-semibold">{item.productName}</p>
-                      <p className="mt-1 text-[10px] text-ink/50">
-                        {item.size} · {item.color} · {item.qty} pcs
+                      <p className="text-xs font-semibold leading-snug text-ink">{item.productName}</p>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-ink/60">
+                        <span className="border border-line bg-chalk px-1.5 py-0.5">
+                          Ukuran: <strong className="text-ink">{item.size}</strong>
+                        </span>
+                        <span className="border border-line bg-chalk px-1.5 py-0.5">
+                          Warna: <strong className="text-ink">{item.color}</strong>
+                        </span>
+                        {item.weightGram > 0 && (
+                          <span className="text-ink/45">· {item.weightGram} gr/pcs</span>
+                        )}
+                      </div>
+                      <p className="mt-1.5 text-[11px] text-ink/65">
+                        {item.qty} × {formatRupiah(item.unitPrice)}
                       </p>
                     </div>
-                    <span className="price-number text-xs font-semibold">
-                      {formatRupiah(item.qty * item.unitPrice)}
-                    </span>
+                    <div className="text-right shrink-0">
+                      <span className="price-number text-xs font-bold text-ink">
+                        {formatRupiah(item.qty * item.unitPrice)}
+                      </span>
+                    </div>
                   </div>
                 ))}
               </div>
             </section>
-
-            <form onSubmit={handleSubmit} className="py-4">
-              <h3 className="display mb-3 flex items-center gap-2 text-xl">
-                <Truck size={15} /> Pengiriman & status
-              </h3>
-              <div className="mb-3 text-xs text-ink/60">
-                <p>
-                  Kurir: <span className="font-semibold uppercase">{order.shipping.courier}</span> ({order.shipping.service})
-                </p>
-              </div>
-              <label className="mb-3 block">
-                <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[.12em] text-ink/55">
-                  Nomor resi
-                </span>
-                <input
-                  value={tracking}
-                  onChange={(event) => setTracking(event.target.value)}
-                  className="min-h-10 w-full border border-line bg-surface px-3 text-sm outline-none focus:border-pitch"
-                  placeholder="Masukkan nomor resi pengiriman"
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[.12em] text-ink/55">
-                  Status pesanan
-                </span>
-                <select
-                  value={selectedStatus}
-                  onChange={(event) => setSelectedStatus(event.target.value)}
-                  className="min-h-10 w-full border border-line bg-surface px-3 text-sm outline-none focus:border-pitch"
-                >
-                  <option value="Perlu diproses">Perlu diproses</option>
-                  <option value="Diproses">Diproses</option>
-                  <option value="Dikirim">Dikirim</option>
-                  <option value="Selesai">Selesai</option>
-                  <option value="Dibatalkan">Dibatalkan</option>
-                </select>
-              </label>
-              <div className="mt-4 flex sm:justify-end">
-                <Button type="submit" disabled={loading} className="w-full sm:w-auto">
-                  {loading ? 'Menyimpan...' : 'Simpan perubahan'} <Check size={13} />
-                </Button>
-              </div>
-            </form>
           </div>
         )}
       </section>
@@ -407,6 +640,22 @@ export function AdminOrders() {
                       })}
                     </span>
                   </div>
+                  {/* Delivery & Shipping Info Preview */}
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-ink/65 mb-2">
+                    {orderItem.courier && (
+                      <span className="border border-line bg-chalk px-1.5 py-0.5 font-bold uppercase text-ink">
+                        {orderItem.courier} {orderItem.courierService || ''}
+                      </span>
+                    )}
+                    {orderItem.shippingCost !== undefined && orderItem.shippingCost !== null && (
+                      <span className="font-medium text-pitch">
+                        Ongkir: {formatRupiah(orderItem.shippingCost)}
+                      </span>
+                    )}
+                    {orderItem.cityName && (
+                      <span className="text-ink/50">· {orderItem.cityName}</span>
+                    )}
+                  </div>
                   <div className="flex items-center justify-between pt-2 border-t border-line/60">
                     <div className="flex items-center gap-2">
                       <Tag tone={orderItem.paymentStatus === 'Lunas' ? 'good' : 'warn'}>
@@ -433,11 +682,12 @@ export function AdminOrders() {
 
             {/* Desktop Table (hidden on mobile) */}
             <div className="hidden md:block overflow-x-auto">
-              <table className="w-full min-w-[760px] text-left text-xs">
+              <table className="w-full min-w-[840px] text-left text-xs">
                 <thead>
                   <tr className="border-b border-line bg-chalk/60 text-[9px] font-bold uppercase tracking-[.1em] text-ink/45">
                     <th className="px-4 py-3">Order</th>
                     <th className="px-3 py-3">Pelanggan</th>
+                    <th className="px-3 py-3">Pengiriman & Ongkir</th>
                     <th className="px-3 py-3">Tanggal</th>
                     <th className="px-3 py-3">Pembayaran</th>
                     <th className="px-3 py-3">Total</th>
@@ -464,10 +714,26 @@ export function AdminOrders() {
                         >
                           {orderItem.orderNumber}
                         </button>
+                        <span className="block text-[10px] font-normal text-ink/40">
+                          {orderItem.itemCount} barang
+                        </span>
                       </td>
                       <td className="px-3 py-3">
                         <p className="font-semibold">{orderItem.buyerName}</p>
-                        <p className="mt-0.5 text-[10px] text-ink/45">{orderItem.buyerPhone}</p>
+                        <p className="mt-0.5 text-[10px] text-ink/45">
+                          {orderItem.buyerPhone}
+                          {orderItem.cityName ? ` · ${orderItem.cityName}` : ''}
+                        </p>
+                      </td>
+                      <td className="px-3 py-3">
+                        <p className="font-bold uppercase tracking-tight text-ink">
+                          {orderItem.courier || '-'} {orderItem.courierService || ''}
+                        </p>
+                        <p className="mt-0.5 price-number text-[11px] font-semibold text-pitch">
+                          {orderItem.shippingCost !== undefined && orderItem.shippingCost !== null
+                            ? formatRupiah(orderItem.shippingCost)
+                            : '-'}
+                        </p>
                       </td>
                       <td className="px-3 py-3 text-ink/55">
                         {new Date(orderItem.createdAt).toLocaleDateString('id-ID', {

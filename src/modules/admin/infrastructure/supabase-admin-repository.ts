@@ -119,7 +119,7 @@ export class SupabaseAdminRepository implements AdminRepository, AuditLogger {
   async listOrders(query: ListOrdersQuery): Promise<{ orders: AdminOrderSummary[]; total: number }> {
     let q = this.supabase
       .from('orders')
-      .select('id, order_number, buyer_name, buyer_phone, total, status, tracking_number, created_at, order_items(id), payments(status)', { count: 'exact' })
+      .select('id, order_number, buyer_name, buyer_phone, total, status, tracking_number, created_at, courier, courier_service, shipping_cost, city_name, province_name, order_items(id), payments(status)', { count: 'exact' })
       .order('created_at', { ascending: false })
 
     if (query.status && query.status !== 'Semua') {
@@ -178,6 +178,11 @@ export class SupabaseAdminRepository implements AdminRepository, AuditLogger {
         trackingNumber: row.tracking_number,
         createdAt: row.created_at,
         itemCount: items?.length ?? 0,
+        courier: row.courier,
+        courierService: row.courier_service,
+        shippingCost: row.shipping_cost,
+        cityName: row.city_name,
+        provinceName: row.province_name,
       }
     })
 
@@ -230,6 +235,7 @@ export class SupabaseAdminRepository implements AdminRepository, AuditLogger {
         districtName: order.district_name,
         subdistrictName: order.subdistrict_name,
         postalCode: order.postal_code,
+        destinationLabel: order.destination_label,
         note: order.note,
       },
       shipping: {
