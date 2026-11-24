@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750" width="100%" height="100%">
+  <defs>
+    <radialGradient id="bgG" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E8ECE9"/>
+    </radialGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#0F2415" flood-opacity="0.14"/>
+    </filter>
+    <pattern id="hexGrid" width="24" height="41.56" patternUnits="userSpaceOnUse">
+      <path d="M12 0 L24 6.93 L24 20.78 L12 27.71 L0 20.78 L0 6.93 Z" fill="none" stroke="#004D25" stroke-width="0.75" stroke-opacity="0.25"/>
+      <path d="M12 27.71 L24 34.64 L24 41.56 L0 41.56 L0 34.64 Z" fill="none" stroke="#004D25" stroke-width="0.75" stroke-opacity="0.25"/>
+    </pattern>
+  </defs>
+
+  <!-- Studio Background -->
+  <rect width="600" height="750" fill="url(#bgG)"/>
+
+  <!-- SHORTS (Positioned lower) -->
+  <g filter="url(#shadow)" transform="translate(0, 360)">
+    <!-- Shorts Body -->
+    <path d="M 180 50 L 420 50 L 445 220 L 320 220 L 300 130 L 280 220 L 155 220 Z" fill="#0A3319"/>
+    <!-- Waistband -->
+    <rect x="180" y="45" width="240" height="20" rx="3" fill="#062210"/>
+    <!-- Drawstring -->
+    <path d="M 292 65 C 290 85 285 95 280 110" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <path d="M 308 65 C 310 85 315 95 320 110" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <!-- Side Stripes -->
+    <path d="M 180 50 L 155 220 L 170 220 L 192 50 Z" fill="#10B981" opacity="0.8"/>
+    <path d="M 420 50 L 445 220 L 430 220 L 408 50 Z" fill="#10B981" opacity="0.8"/>
+    <!-- JPSCO logo on left leg -->
+    <text x="200" y="195" font-family="system-ui, sans-serif" font-size="12" font-weight="900" fill="#FFFFFF" letter-spacing="2">JPSCO</text>
+  </g>
+
+  <!-- JERSEY (Positioned Upper) -->
+  <g filter="url(#shadow)">
+    <!-- Base Jersey Silhouette with Sleeves -->
+    <path d="M 220 70 
+             C 260 90 340 90 380 70 
+             L 490 120 
+             L 445 225 
+             L 395 190 
+             L 395 410 
+             C 395 415 390 420 385 420 
+             L 215 420 
+             C 210 420 205 415 205 410 
+             L 205 190 
+             L 155 225 
+             L 110 120 Z" 
+          fill="#059669"/>
+
+    <!-- Subtle Hexagon Pattern on Torso -->
+    <path d="M 205 150 L 395 150 L 395 420 L 205 420 Z" fill="url(#hexGrid)"/>
+
+    <!-- Dark Green Raglan Sleeves & Side Accents -->
+    <path d="M 220 70 L 110 120 L 155 225 L 205 190 L 235 140 Z" fill="#047857"/>
+    <path d="M 380 70 L 490 120 L 445 225 L 395 190 L 365 140 Z" fill="#047857"/>
+
+    <!-- Sleeve Cuffs -->
+    <polygon points="110,120 120,105 165,210 155,225" fill="#022C22"/>
+    <polygon points="490,120 480,105 435,210 445,225" fill="#022C22"/>
+
+    <!-- Ergonomic Side Ventilation Panels -->
+    <path d="M 205 210 L 225 215 L 220 420 L 205 420 Z" fill="#064E3B"/>
+    <path d="M 395 210 L 375 215 L 380 420 L 395 420 Z" fill="#064E3B"/>
+
+    <!-- V-Neck Collar -->
+    <path d="M 220 70 C 260 85 275 125 300 135 C 325 125 340 85 380 70 C 350 82 250 82 220 70 Z" fill="#022C22"/>
+    <path d="M 285 110 L 300 135 L 315 110 Z" fill="#10B981"/>
+
+    <!-- Inner Collar Brand Tape -->
+    <path d="M 245 74 C 275 82 325 82 355 74 C 340 68 260 68 245 74 Z" fill="#064E3B"/>
+
+    <!-- Right Chest: JPSCO Performance Badge -->
+    <text x="240" y="180" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="900" fill="#FFFFFF" letter-spacing="2.5">JPSCO</text>
+
+    <!-- Left Chest: Shield Crest -->
+    <g transform="translate(340, 160)">
+      <path d="M 0 0 L 28 0 C 28 18 14 30 14 34 C 14 30 0 18 0 0 Z" fill="#022C22" stroke="#10B981" stroke-width="2"/>
+      <circle cx="14" cy="14" r="8" fill="#10B981"/>
+      <path d="M 10 14 L 14 8 L 18 14 L 14 20 Z" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Center Sponsor / Tech mark: PRO DRY -->
+    <g transform="translate(300, 260)">
+      <text text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="900" fill="#FFFFFF" letter-spacing="6">PRO DRY</text>
+      <text y="16" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="8" font-weight="700" fill="#A7F3D0" letter-spacing="3">FUTSAL APPAREL</text>
+    </g>
+
+    <!-- Hem Tag (Authentic Garment) -->
+    <rect x="215" y="398" width="22" height="14" rx="1.5" fill="#022C22" stroke="#10B981" stroke-width="0.8"/>
+    <text x="226" y="408" text-anchor="middle" font-family="monospace" font-size="5" font-weight="bold" fill="#34D399">OFFICIAL</text>
+  </g>
+</svg>

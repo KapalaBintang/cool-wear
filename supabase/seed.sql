@@ -30,18 +30,18 @@ on conflict (slug) do nothing;
 
 -- ---------- 3. Product Images ----------------------------------------
 insert into product_images (product_id, url, sort_order) values
-  ('00000000-0000-0000-0000-000000000001', 'https://placehold.co/600x750/F3EFE6/121212?text=GARUDA+MUDA', 0),
-  ('00000000-0000-0000-0000-000000000002', 'https://placehold.co/600x750/F3EFE6/121212?text=PRO+DRY', 0),
-  ('00000000-0000-0000-0000-000000000003', 'https://placehold.co/600x750/F3EFE6/121212?text=MERDEKA+KIT', 0),
-  ('00000000-0000-0000-0000-000000000004', 'https://placehold.co/600x750/F3EFE6/121212?text=LATIHAN', 0),
-  ('00000000-0000-0000-0000-000000000005', 'https://placehold.co/600x750/F3EFE6/121212?text=AWAY+SENJA', 0),
-  ('00000000-0000-0000-0000-000000000006', 'https://placehold.co/600x750/F3EFE6/121212?text=TEMBOK+MUDA', 0),
-  ('00000000-0000-0000-0000-000000000007', 'https://placehold.co/600x750/F3EFE6/121212?text=GARIS+KOTA', 0),
-  ('00000000-0000-0000-0000-000000000008', 'https://placehold.co/600x750/F3EFE6/121212?text=TRAINING+TOP', 0),
-  ('00000000-0000-0000-0000-000000000009', 'https://placehold.co/600x750/F3EFE6/121212?text=KLUB+RANTAU', 0),
-  ('00000000-0000-0000-0000-000000000010', 'https://placehold.co/600x750/F3EFE6/121212?text=GERAK+BEBAS', 0),
-  ('00000000-0000-0000-0000-000000000011', 'https://placehold.co/600x750/F3EFE6/121212?text=BINTANG+TIMUR', 0),
-  ('00000000-0000-0000-0000-000000000012', 'https://placehold.co/600x750/F3EFE6/121212?text=SKUAD+12', 0)
+  ('00000000-0000-0000-0000-000000000001', 'https://zilmjwuuoabdmesatzks.supabase.co/storage/v1/object/public/product-images/jersey-home-garuda-muda-kids.jpg', 0),
+  ('00000000-0000-0000-0000-000000000002', 'https://zilmjwuuoabdmesatzks.supabase.co/storage/v1/object/public/product-images/setelan-futsal-pro-dry.svg', 0),
+  ('00000000-0000-0000-0000-000000000003', 'https://zilmjwuuoabdmesatzks.supabase.co/storage/v1/object/public/product-images/kit-tandang-merdeka-junior.jpg', 0),
+  ('00000000-0000-0000-0000-000000000004', 'https://zilmjwuuoabdmesatzks.supabase.co/storage/v1/object/public/product-images/seragam-latihan-lapang-anak.jpg', 0),
+  ('00000000-0000-0000-0000-000000000005', 'https://zilmjwuuoabdmesatzks.supabase.co/storage/v1/object/public/product-images/jersey-away-senja-junior.svg', 0),
+  ('00000000-0000-0000-0000-000000000006', 'https://zilmjwuuoabdmesatzks.supabase.co/storage/v1/object/public/product-images/kit-kiper-tembok-muda.svg', 0),
+  ('00000000-0000-0000-0000-000000000007', 'https://zilmjwuuoabdmesatzks.supabase.co/storage/v1/object/public/product-images/jersey-futsal-garis-kota.svg', 0),
+  ('00000000-0000-0000-0000-000000000008', 'https://zilmjwuuoabdmesatzks.supabase.co/storage/v1/object/public/product-images/training-top-junior-01.svg', 0),
+  ('00000000-0000-0000-0000-000000000009', 'https://zilmjwuuoabdmesatzks.supabase.co/storage/v1/object/public/product-images/jersey-home-klub-rantau.svg', 0),
+  ('00000000-0000-0000-0000-000000000010', 'https://zilmjwuuoabdmesatzks.supabase.co/storage/v1/object/public/product-images/celana-futsal-gerak-bebas.svg', 0),
+  ('00000000-0000-0000-0000-000000000011', 'https://zilmjwuuoabdmesatzks.supabase.co/storage/v1/object/public/product-images/kit-home-bintang-timur.svg', 0),
+  ('00000000-0000-0000-0000-000000000012', 'https://zilmjwuuoabdmesatzks.supabase.co/storage/v1/object/public/product-images/jersey-latihan-skuad-12.svg', 0)
 on conflict do nothing;
 
 -- ---------- 4. Product Variants (kids: 4-5th to 12-13th, adult: S to XXL) -

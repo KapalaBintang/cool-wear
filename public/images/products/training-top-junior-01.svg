@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750" width="100%" height="100%">
+  <defs>
+    <radialGradient id="bgTop" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E5E4E0"/>
+    </radialGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#2D281E" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+
+  <rect width="600" height="750" fill="url(#bgTop)"/>
+
+  <g filter="url(#shadow)" transform="translate(0, 50)">
+    <!-- Base Silhouette (Quarter Zip Training Top) -->
+    <path d="M 230 65 
+             L 370 65 
+             L 520 145 
+             L 475 330 
+             L 430 310 
+             L 400 215 
+             L 400 500 
+             C 400 506 395 510 390 510 
+             L 210 510 
+             C 205 510 200 506 200 500 
+             L 200 215 
+             L 170 310 
+             L 125 330 
+             L 80 145 Z" 
+          fill="#E7E5E4"/>
+
+    <!-- Black Contrast Sleeves -->
+    <path d="M 230 65 L 80 145 L 125 330 L 170 310 L 200 215 L 225 140 Z" fill="#292524"/>
+    <path d="M 370 65 L 520 145 L 475 330 L 430 310 L 400 215 L 375 140 Z" fill="#292524"/>
+
+    <!-- High Mock Neck Collar -->
+    <path d="M 235 45 L 365 45 L 360 85 L 240 85 Z" fill="#1C1917"/>
+    <!-- Quarter Zip Line -->
+    <line x1="300" y1="50" x2="300" y2="180" stroke="#78716C" stroke-width="3" stroke-linecap="round"/>
+    <rect x="296" y="100" width="8" height="14" rx="2" fill="#D6D3D1"/>
+
+    <!-- Chest Logo & Details -->
+    <text x="240" y="210" font-family="system-ui, sans-serif" font-size="13" font-weight="900" fill="#1C1917" letter-spacing="2">JPSCO</text>
+    <circle cx="360" cy="205" r="12" fill="#1C1917"/>
+    <text x="360" y="209" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="bold" fill="#E7E5E4">01</text>
+
+    <!-- Subtle Training Graphic -->
+    <g transform="translate(300, 330)">
+      <text text-anchor="middle" font-family="system-ui, sans-serif" font-size="18" font-weight="800" fill="#44403C" letter-spacing="5">TRAINING TOP</text>
+      <text y="18" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#78716C" letter-spacing="3">SERIES 01 // DRY-FIT</text>
+    </g>
+  </g>
+</svg>

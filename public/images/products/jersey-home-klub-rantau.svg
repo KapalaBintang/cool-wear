@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750" width="100%" height="100%">
+  <defs>
+    <radialGradient id="bgRantau" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" fill="#FFFFFF"/>
+      <stop offset="100%" fill="#ECE8E8"/>
+    </radialGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#3B0710" flood-opacity="0.16"/>
+    </filter>
+  </defs>
+
+  <rect width="600" height="750" fill="url(#bgRantau)"/>
+
+  <g filter="url(#shadow)" transform="translate(0, 60)">
+    <!-- Base Maroon Body -->
+    <path d="M 220 70 
+             C 260 90 340 90 380 70 
+             L 500 125 
+             L 455 240 
+             L 400 200 
+             L 400 490 
+             C 400 496 395 500 390 500 
+             L 210 500 
+             C 205 500 200 496 200 490 
+             L 200 200 
+             L 145 240 
+             L 100 125 Z" 
+          fill="#831843"/>
+
+    <!-- Subtle Jacquard Stripes -->
+    <g fill="#9D174D" opacity="0.35">
+      <rect x="230" y="100" width="20" height="400"/>
+      <rect x="270" y="100" width="20" height="400"/>
+      <rect x="310" y="100" width="20" height="400"/>
+      <rect x="350" y="100" width="20" height="400"/>
+    </g>
+
+    <!-- Vintage Ribbed Collar with Gold & White Stripes -->
+    <path d="M 220 70 C 260 92 340 92 380 70 C 350 82 250 82 220 70 Z" fill="#FBBF24"/>
+    <path d="M 226 73 C 260 90 340 90 374 73 Z" fill="#FFFFFF"/>
+
+    <!-- Gold Sleeve Cuffs -->
+    <polygon points="100,125 110,110 155,225 145,240" fill="#FBBF24"/>
+    <polygon points="500,125 490,110 445,225 455,240" fill="#FBBF24"/>
+
+    <!-- Left Chest: Embroidered Gold Crest -->
+    <g transform="translate(340, 170)">
+      <path d="M 0 0 L 30 0 C 30 20 15 32 15 36 C 15 32 0 20 0 0 Z" fill="#500724" stroke="#FBBF24" stroke-width="2"/>
+      <polygon points="15,6 18,14 26,14 20,19 22,27 15,22 8,27 10,19 4,14 12,14" fill="#FBBF24"/>
+    </g>
+
+    <!-- Right Chest Logo -->
+    <text x="240" y="195" font-family="system-ui, sans-serif" font-size="14" font-weight="900" fill="#FBBF24" letter-spacing="2">JPSCO</text>
+
+    <!-- Center Typography -->
+    <g transform="translate(300, 310)">
+      <text text-anchor="middle" font-family="system-ui, sans-serif" font-size="24" font-weight="900" fill="#FFFFFF" letter-spacing="6">KLUB RANTAU</text>
+      <text y="18" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#FDE047" letter-spacing="4">EDISI KANDANG</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750" width="100%" height="100%">
+  <defs>
+    <radialGradient id="bgSkuad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E2E8F0"/>
+    </radialGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#0F172A" flood-opacity="0.12"/>
+    </filter>
+  </defs>
+
+  <rect width="600" height="750" fill="url(#bgSkuad)"/>
+
+  <g filter="url(#shadow)" transform="translate(0, 60)">
+    <!-- Base Crisp White Jersey Body -->
+    <path d="M 220 70 
+             C 260 90 340 90 380 70 
+             L 500 125 
+             L 455 240 
+             L 400 200 
+             L 400 490 
+             C 400 496 395 500 390 500 
+             L 210 500 
+             C 205 500 200 496 200 490 
+             L 200 200 
+             L 145 240 
+             L 100 125 Z" 
+          fill="#F8FAFC"/>
+
+    <!-- Black Collar & Sleeve Cuffs -->
+    <path d="M 220 70 C 260 90 340 90 380 70 C 350 82 250 82 220 70 Z" fill="#0F172A"/>
+    <polygon points="100,125 110,110 155,225 145,240" fill="#0F172A"/>
+    <polygon points="500,125 490,110 445,225 455,240" fill="#0F172A"/>
+
+    <!-- Sleek Side Stripe Accent -->
+    <path d="M 200 220 L 210 230 L 208 490 L 200 490 Z" fill="#0F172A"/>
+    <path d="M 400 220 L 390 230 L 392 490 L 400 490 Z" fill="#0F172A"/>
+
+    <!-- Right Chest Brand -->
+    <text x="240" y="175" font-family="system-ui, sans-serif" font-size="14" font-weight="900" fill="#0F172A" letter-spacing="2">JPSCO</text>
+
+    <!-- Left Chest Shield with Star -->
+    <g transform="translate(345, 155)">
+      <circle cx="14" cy="14" r="14" fill="#0F172A"/>
+      <text x="14" y="19" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="bold" fill="#FFFFFF">★</text>
+    </g>
+
+    <!-- Iconic Bold Number 12 Centered on Chest -->
+    <g transform="translate(300, 305)">
+      <text text-anchor="middle" font-family="system-ui, sans-serif" font-size="96" font-weight="900" fill="#0F172A" letter-spacing="-2">12</text>
+      <text y="55" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="800" fill="#64748B" letter-spacing="6">SKUAD LATIHAN</text>
+    </g>
+  </g>
+</svg>

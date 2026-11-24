@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750" width="100%" height="100%">
+  <defs>
+    <radialGradient id="bgSenja" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFDF9"/>
+      <stop offset="100%" stop-color="#ECE7E1"/>
+    </radialGradient>
+    <linearGradient id="sunsetGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EA580C"/>
+      <stop offset="50%" stop-color="#F97316"/>
+      <stop offset="100%" stop-color="#FB923C"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#2A1608" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+
+  <rect width="600" height="750" fill="url(#bgSenja)"/>
+
+  <g filter="url(#shadow)" transform="translate(0, 60)">
+    <!-- Base Silhouette -->
+    <path d="M 220 70 
+             C 260 92 340 92 380 70 
+             L 500 125 
+             L 455 240 
+             L 400 200 
+             L 400 490 
+             C 400 496 395 500 390 500 
+             L 210 500 
+             C 205 500 200 496 200 490 
+             L 200 200 
+             L 145 240 
+             L 100 125 Z" 
+          fill="url(#sunsetGrad)"/>
+
+    <!-- Chevron Geometric Texture Pattern -->
+    <g opacity="0.18">
+      <path d="M 200 240 L 300 290 L 400 240 L 400 270 L 300 320 L 200 270 Z" fill="#7C2D12"/>
+      <path d="M 200 300 L 300 350 L 400 300 L 400 330 L 300 380 L 200 330 Z" fill="#7C2D12"/>
+      <path d="M 200 360 L 300 410 L 400 360 L 400 390 L 300 440 L 200 390 Z" fill="#7C2D12"/>
+    </g>
+
+    <!-- Navy Blue Collar & Shoulder Trim -->
+    <path d="M 220 70 C 260 92 340 92 380 70 C 355 86 245 86 220 70 Z" fill="#0F172A"/>
+    <!-- Modern Split Crewneck -->
+    <circle cx="300" cy="88" r="4" fill="#F97316"/>
+
+    <!-- Navy Sleeve Cuffs with Gold Accent -->
+    <polygon points="100,125 110,110 155,225 145,240" fill="#0F172A"/>
+    <polygon points="145,240 148,235 152,238 149,243" fill="#FBBF24"/>
+    <polygon points="500,125 490,110 445,225 455,240" fill="#0F172A"/>
+    <polygon points="455,240 452,235 448,238 451,243" fill="#FBBF24"/>
+
+    <!-- Navy Side Panels -->
+    <path d="M 200 220 L 220 230 L 215 500 L 200 500 Z" fill="#0F172A"/>
+    <path d="M 400 220 L 380 230 L 385 500 L 400 500 Z" fill="#0F172A"/>
+
+    <!-- Crest (Left Chest) -->
+    <g transform="translate(340, 175)">
+      <circle cx="15" cy="15" r="16" fill="#0F172A" stroke="#FBBF24" stroke-width="1.5"/>
+      <path d="M 15 5 L 24 22 L 6 22 Z" fill="#EA580C"/>
+      <circle cx="15" cy="16" r="3" fill="#FBBF24"/>
+    </g>
+
+    <!-- Logo (Right Chest) -->
+    <text x="240" y="195" font-family="system-ui, sans-serif" font-size="14" font-weight="900" fill="#0F172A" letter-spacing="2.5">JPSCO</text>
+
+    <!-- Center Graphic: SENJA -->
+    <g transform="translate(300, 310)">
+      <text text-anchor="middle" font-family="system-ui, sans-serif" font-size="24" font-weight="900" fill="#0F172A" letter-spacing="8">SENJA</text>
+      <text y="16" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="700" fill="#FFFFFF" letter-spacing="3">JUNIOR AWAY KIT</text>
+    </g>
+  </g>
+</svg>
