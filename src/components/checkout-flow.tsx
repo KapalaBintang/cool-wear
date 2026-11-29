@@ -9,6 +9,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { ArrowLeft, Check, ChevronDown, LoaderCircle, LockKeyhole, MapPin, PackageCheck, ShieldCheck } from 'lucide-react'
 import { useCart } from '@/components/cart-context'
+import { ThemeToggle } from '@/components/theme-toggle'
 import { formatRupiah } from '@/shared/lib/money'
 import { saveOrderToStorage } from '@/shared/lib/order-storage'
 import type { ShippingOption, Destination } from '@/modules/shipping'
@@ -355,14 +356,18 @@ export function CheckoutFlow() {
 
   return (
     <div className="min-h-screen bg-chalk text-ink">
-      <header className="border-b border-line bg-surface">
+      <header className="border-b border-[#282C35] bg-[#111318] text-[#F5F3EE]">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-8">
-          <Link href="/" className="display text-3xl tracking-tight">
-            JPSCO<span className="text-flare">.</span>
+          <Link href="/" className="nav__logo text-[#F5F3EE]">
+            <span className="mark" data-mark="ring" aria-hidden="true" />
+            <span>Coolwear</span>
           </Link>
-          <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[.14em] text-ink/60">
-            <LockKeyhole size={14} /> Checkout aman
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="hidden items-center gap-2 text-xs font-medium text-[#85878C] sm:inline-flex">
+              <LockKeyhole size={14} /> Checkout aman
+            </span>
+            <ThemeToggle className="size-10 border-[#282C35] bg-[#191C23] text-[#F5F3EE]" />
+          </div>
         </div>
       </header>
 

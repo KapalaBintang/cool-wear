@@ -11,10 +11,12 @@ import {
   ClipboardList,
   LogOut,
   Menu,
+  MessageSquare,
   Package,
   RotateCcw,
   Shirt,
   TicketPercent,
+  Users,
   X,
 } from 'lucide-react'
 import {
@@ -32,6 +34,8 @@ const links = [
   { href: '/admin/stok', label: 'Stok', icon: Boxes },
   { href: '/admin/pesanan', label: 'Pesanan', icon: ClipboardList },
   { href: '/admin/pengembalian', label: 'Pengembalian', icon: RotateCcw },
+  { href: '/admin/pelanggan', label: 'Pelanggan', icon: Users },
+  { href: '/admin/ulasan', label: 'Ulasan', icon: MessageSquare },
   { href: '/admin/voucher', label: 'Voucher', icon: TicketPercent },
 ]
 
@@ -115,7 +119,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               id: p.id,
               name: p.name,
               slug: p.slug,
-              category: (p.categoryName as AdminProduct['category']) || 'Jersey',
+              category: (p.categoryName as AdminProduct['category']) || 'Kaus',
               description: p.description || '',
               material: p.material || '',
               price: p.price,
@@ -205,7 +209,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <aside className="admin-sidebar fixed inset-y-0 left-0 z-30 hidden w-[238px] flex-col border-r border-line bg-surface lg:flex">
           <Link href="/admin" className="flex h-[76px] items-center gap-3 border-b border-line px-6">
             <span className="display text-[34px] leading-none tracking-[-.055em]">
-              JPSCO<span className="text-flare">.</span>
+              Coolwear<span className="text-flare">.</span>
             </span>
             <span className="border border-line px-1.5 py-1 text-[9px] font-bold uppercase tracking-[.13em] text-ink/55">
               Admin
@@ -262,7 +266,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 <Menu size={18} />
               </button>
               <Link href="/admin" className="display text-2xl tracking-[-.04em] lg:hidden">
-                JPSCO<span className="text-flare">.</span>
+                Coolwear<span className="text-flare">.</span>
               </Link>
               <span className="hidden text-[10px] font-semibold uppercase tracking-[.16em] text-ink/45 lg:block">
                 Panel toko <span className="mx-1">/</span>{' '}
@@ -281,10 +285,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 className="flex min-h-9 items-center gap-2 border border-line bg-surface px-2 sm:px-2.5 text-xs font-semibold hover:border-ink"
               >
                 <span className="inline-flex size-6 items-center justify-center bg-pitch text-[9px] font-bold text-chalk">
-                  {adminUser?.fullName ? adminUser.fullName.slice(0, 2).toUpperCase() : 'JP'}
+                  {adminUser?.fullName ? adminUser.fullName.slice(0, 2).toUpperCase() : 'CW'}
                 </span>
                 <span className="hidden sm:block">
-                  {adminUser?.fullName || adminUser?.email || 'JPSCO Admin'}
+                  {adminUser?.fullName || adminUser?.email || 'Admin Coolwear'}
                 </span>
                 <ChevronDown size={13} />
               </button>
@@ -296,7 +300,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 >
                   <div className="border-b border-line px-3 py-2 text-[10px] text-ink/55">
                     <p className="font-bold text-ink">Administrator</p>
-                    <p className="truncate">{adminUser?.email || 'admin@jpsco.id'}</p>
+                    <p className="truncate">{adminUser?.email || 'admin@coolwear.example'}</p>
                   </div>
                   <button
                     type="button"
@@ -333,7 +337,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   className="flex items-center gap-2"
                 >
                   <span className="display text-2xl leading-none tracking-[-.04em]">
-                    JPSCO<span className="text-flare">.</span>
+                    Coolwear<span className="text-flare">.</span>
                   </span>
                   <span className="border border-line px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[.12em] text-ink/55">
                     Admin
@@ -352,14 +356,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <div className="border-b border-line bg-chalk/60 p-4">
                 <div className="flex items-center gap-3">
                   <span className="inline-flex size-8 shrink-0 items-center justify-center bg-pitch text-xs font-bold text-chalk">
-                    {adminUser?.fullName ? adminUser.fullName.slice(0, 2).toUpperCase() : 'JP'}
+                    {adminUser?.fullName ? adminUser.fullName.slice(0, 2).toUpperCase() : 'CW'}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-bold text-ink">
                       {adminUser?.fullName || 'Administrator'}
                     </p>
                     <p className="truncate text-[10px] text-ink/50">
-                      {adminUser?.email || 'admin@jpsco.id'}
+                      {adminUser?.email || 'admin@coolwear.example'}
                     </p>
                   </div>
                 </div>

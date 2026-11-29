@@ -1,4 +1,4 @@
-export type ProductCategory = 'Seragam Anak' | 'Jersey' | 'Baju Sepak Bola' | 'Futsal' | string
+export type ProductCategory = 'Kaus' | 'Jaket' | 'Hoodie' | 'Aksesori' | string
 
 export interface ProductVariant {
   id: string

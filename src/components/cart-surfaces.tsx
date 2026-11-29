@@ -620,7 +620,7 @@ export function CartDrawer() {
             <header className="flex items-center justify-between border-b border-line px-5 py-4">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[.15em] text-pitch">
-                  Belanja JPSCO
+                  Belanja Coolwear
                 </p>
                 <h2 id="cart-drawer-title" className="display text-3xl">
                   Keranjang <span className="text-ink/45">({count})</span>
@@ -667,11 +667,11 @@ export function CartDrawer() {
               <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
                 <ShoppingBag size={32} strokeWidth={1.2} />
                 <h3 className="display mt-4 text-3xl">Keranjang masih kosong.</h3>
-                <p className="mt-2 text-sm text-ink/60">Pilih perlengkapan untuk skuadmu.</p>
+                <p className="mt-2 text-sm text-ink/60">Pilih rilisan streetwear untuk rotasi harianmu.</p>
                 <a
                   href="/produk"
                   onClick={() => setDrawerOpen(false)}
-                  className="mt-5 inline-flex min-h-11 items-center gap-2 bg-ink px-5 text-xs font-semibold uppercase tracking-[.12em] text-chalk"
+                  className="mt-5 inline-flex min-h-11 items-center gap-2 bg-[#C6F24A] px-5 text-xs font-bold uppercase tracking-[.12em] text-[#111318]"
                 >
                   Lihat katalog <ArrowRight size={14} />
                 </a>
@@ -700,8 +700,8 @@ export function CartPage() {
   } = useCartVoucher(items)
   return (
     <div className="min-h-screen bg-chalk">
-      <Header sectionPrefix="/" />
-      <main className="mx-auto max-w-[1440px] px-4 pb-16 pt-8 sm:px-8 sm:pt-12">
+      <Header active="keranjang" />
+      <main id="top" className="td-wrap pb-20 pt-24 sm:pt-28">
         <a
           href="/produk"
           className="mb-5 inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.14em] text-ink/65 hover:text-pitch"
@@ -711,7 +711,7 @@ export function CartPage() {
         <div className="mb-8 flex items-end justify-between border-b border-ink pb-5">
           <div>
             <p className="mb-2 text-[10px] font-semibold uppercase tracking-[.18em] text-pitch">
-              JPSCO · Belanjaanmu
+              Coolwear · Keranjang belanja
             </p>
             <h1 className="display text-6xl leading-[.84] sm:text-8xl">Keranjang</h1>
           </div>
@@ -742,11 +742,11 @@ export function CartPage() {
             <ShoppingBag size={36} strokeWidth={1.2} />
             <h2 className="display mt-5 text-4xl">Keranjang masih kosong.</h2>
             <p className="mt-2 max-w-sm text-sm leading-6 text-ink/60">
-              Belum ada perlengkapan di sini. Temukan jersey dan kit untuk skuadmu.
+              Belum ada artikel yang dipilih. Temukan kaus heavyweight, jaket taktis, dan aksesori terbaru.
             </p>
             <a
               href="/produk"
-              className="mt-6 inline-flex min-h-12 items-center gap-2 bg-ink px-5 text-xs font-semibold uppercase tracking-[.12em] text-chalk"
+              className="mt-6 inline-flex min-h-12 items-center gap-2 bg-[#C6F24A] px-5 text-xs font-bold uppercase tracking-[.12em] text-[#111318]"
             >
               Kembali ke katalog <ArrowRight size={15} />
             </a>

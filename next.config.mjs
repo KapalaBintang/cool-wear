@@ -4,6 +4,9 @@ const nextConfig = {
     ignoreBuildErrors: true,
   },
   images: {
+    // Serve modern formats (AVIF first, then WebP) for next/image components.
+    // Browser downloads the first format it supports; AVIF ~50% smaller than JPEG.
+    formats: ['image/avif', 'image/webp'],
     remotePatterns: [
       {
         protocol: 'https',

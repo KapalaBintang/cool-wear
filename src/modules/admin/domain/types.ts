@@ -26,6 +26,20 @@ export type AdminUser = {
   role: 'admin'
 }
 
+export type CustomerSummary = {
+  buyerPhone: string
+  buyerName: string
+  buyerEmail: string | null
+  lastAddress: string | null
+  cityName: string | null
+  provinceName: string | null
+  totalOrders: number
+  paidOrders: number
+  totalSpend: number
+  firstOrderAt: string
+  lastOrderAt: string
+}
+
 export type AdminOrderSummary = {
   id: string
   orderNumber: string

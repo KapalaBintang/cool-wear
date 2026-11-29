@@ -58,6 +58,7 @@ import {
   requireAdmin,
   createGetDashboardStats,
   createListAdminOrders,
+  createListCustomers,
   createGetAdminOrderDetail,
   createTransitionOrderStatus,
   createListManualRefunds,
@@ -81,6 +82,13 @@ import {
   type VariantStockUpdateItem,
   type AdminVoucherInput,
 } from '@/modules/admin'
+import {
+  SupabaseReviewRepository,
+  createGetProductReviews,
+  createGetProductRatingSummary,
+  createSubmitReview,
+  type SubmitReviewInput,
+} from '@/modules/reviews'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/shared/infra/supabase/types'
 
@@ -231,11 +239,18 @@ const getAvailableVouchersUseCase = createGetAvailableVouchers({
   calculateSubtotal: voucherSubtotalCalculator,
 })
 
+// Review adapters & use cases
+const reviewRepository = new SupabaseReviewRepository()
+const getProductReviewsUseCase = createGetProductReviews(reviewRepository)
+const getProductRatingSummaryUseCase = createGetProductRatingSummary(reviewRepository)
+const submitReviewUseCase = createSubmitReview(reviewRepository)
+
 // Admin adapters & use cases
 const adminRepo = new SupabaseAdminRepository(adminClient)
 
 const getDashboardStatsUseCase = createGetDashboardStats(adminRepo)
 const listAdminOrdersUseCase = createListAdminOrders(adminRepo)
+const listCustomersUseCase = createListCustomers(adminRepo)
 const getAdminOrderDetailUseCase = createGetAdminOrderDetail(adminRepo)
 const transitionOrderStatusUseCase = createTransitionOrderStatus(
   adminRepo,
@@ -331,6 +346,10 @@ export const container = {
     listOrders: async (client: SupabaseClient<Database>, query: ListOrdersQuery) => {
       await requireAdmin(client)
       return listAdminOrdersUseCase(query)
+    },
+    listCustomers: async (client: SupabaseClient<Database>, query?: { search?: string }) => {
+      await requireAdmin(client)
+      return listCustomersUseCase(query)
     },
     getOrderDetail: async (client: SupabaseClient<Database>, id: string) => {
       await requireAdmin(client)
@@ -463,5 +482,14 @@ export const container = {
       await requireAdmin(client)
       return createProductImageUploadUrlUseCase(filename, contentType, fileSize)
     },
+  },
+
+  reviews: {
+    listByProduct: (productId: string, limit?: number) =>
+      getProductReviewsUseCase(productId, limit),
+    getRatingSummary: (productId: string) =>
+      getProductRatingSummaryUseCase(productId),
+    submitReview: (input: SubmitReviewInput) =>
+      submitReviewUseCase(input),
   },
 }

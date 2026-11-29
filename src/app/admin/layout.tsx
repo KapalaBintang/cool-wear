@@ -6,8 +6,8 @@ import { createServerSupabaseClient } from '@/shared/infra/supabase/server'
 import { container } from '@/container'
 
 export const metadata: Metadata = {
-  title: 'Admin JPSCO — Panel Toko',
-  description: 'Kelola produk, stok, pesanan, dan voucher toko JPSCO.',
+  title: 'Admin Coolwear — Panel Toko',
+  description: 'Kelola produk, stok, pesanan, pelanggan, dan voucher toko Coolwear.',
 }
 
 export default async function AdminLayout({ children }: Readonly<{ children: React.ReactNode }>) {

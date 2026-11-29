@@ -1,6 +1,9 @@
 import nextConfig from 'eslint-config-next'
 
 const eslintConfig = [
+  {
+    ignores: ['.agents/**', 'public/assets/**', '.taste-skill/**'],
+  },
   ...nextConfig,
   {
     rules: {

@@ -482,6 +482,51 @@ export type Database = {
         }
         Relationships: []
       }
+      product_reviews: {
+        Row: {
+          id: string
+          product_id: string
+          order_id: string | null
+          buyer_name: string
+          buyer_phone: string | null
+          rating: number
+          title: string | null
+          comment: string | null
+          is_verified_purchase: boolean
+          is_approved: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          product_id: string
+          order_id?: string | null
+          buyer_name: string
+          buyer_phone?: string | null
+          rating: number
+          title?: string | null
+          comment?: string | null
+          is_verified_purchase?: boolean
+          is_approved?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          product_id?: string
+          order_id?: string | null
+          buyer_name?: string
+          buyer_phone?: string | null
+          rating?: number
+          title?: string | null
+          comment?: string | null
+          is_verified_purchase?: boolean
+          is_approved?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       v_sales_daily: {
@@ -489,6 +534,35 @@ export type Database = {
           day: string | null
           orders: number | null
           revenue: number | null
+        }
+        Relationships: []
+      }
+      v_product_rating_summary: {
+        Row: {
+          product_id: string | null
+          total_reviews: number | null
+          average_rating: number | null
+          star_5: number | null
+          star_4: number | null
+          star_3: number | null
+          star_2: number | null
+          star_1: number | null
+        }
+        Relationships: []
+      }
+      v_customers_summary: {
+        Row: {
+          buyer_phone: string | null
+          buyer_name: string | null
+          buyer_email: string | null
+          last_address: string | null
+          city_name: string | null
+          province_name: string | null
+          total_orders: number | null
+          paid_orders: number | null
+          total_spend: number | null
+          first_order_at: string | null
+          last_order_at: string | null
         }
         Relationships: []
       }
@@ -580,6 +654,18 @@ export type Database = {
       is_admin: {
         Args: Record<string, never>
         Returns: boolean
+      }
+      submit_product_review: {
+        Args: {
+          p_product_id: string
+          p_buyer_name: string
+          p_buyer_phone: string
+          p_rating: number
+          p_title?: string | null
+          p_comment?: string | null
+          p_order_id?: string | null
+        }
+        Returns: string
       }
     }
     Enums: {

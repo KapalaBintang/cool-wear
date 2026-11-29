@@ -1,0 +1,114 @@
+{
+ "url": "http://localhost:3000/",
+ "views": {
+  "desktop": {
+   "width": 1440,
+   "height": 900,
+   "navH": 72,
+   "scrollHeight": 4211,
+   "screens": 4.68,
+   "sections": [
+    {
+     "n": 1,
+     "tag": "section",
+     "id": "",
+     "cls": "hero--editorial",
+     "top": 0,
+     "h": 817,
+     "hScreens": 0.91,
+     "offGrid": 817,
+     "tiles": [
+      {
+       "file": "desktop-sec-01-a.jpg",
+       "scrollY": 0
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "tag": "section",
+     "id": "koleksi",
+     "cls": "td-section bg-chalk",
+     "top": 817,
+     "h": 802,
+     "hScreens": 0.89,
+     "offGrid": 802,
+     "tiles": [
+      {
+       "file": "desktop-sec-02-a.jpg",
+       "scrollY": 817
+      }
+     ]
+    },
+    {
+     "n": 3,
+     "tag": "section",
+     "id": "bahan",
+     "cls": "td-section bg-surface",
+     "top": 1620,
+     "h": 543,
+     "hScreens": 0.6,
+     "offGrid": 543,
+     "tiles": [
+      {
+       "file": "desktop-sec-03-a.jpg",
+       "scrollY": 1620
+      }
+     ]
+    },
+    {
+     "n": 4,
+     "tag": "section",
+     "id": "spesifikasi",
+     "cls": "td-section bg-chalk",
+     "top": 2162,
+     "h": 696,
+     "hScreens": 0.77,
+     "offGrid": 696,
+     "tiles": [
+      {
+       "file": "desktop-sec-04-a.jpg",
+       "scrollY": 2162
+      }
+     ]
+    },
+    {
+     "n": 5,
+     "tag": "section",
+     "id": "skuad",
+     "cls": "td-section ground-inverse",
+     "top": 2858,
+     "h": 696,
+     "hScreens": 0.77,
+     "offGrid": 696,
+     "tiles": [
+      {
+       "file": "desktop-sec-05-a.jpg",
+       "scrollY": 2858
+      }
+     ]
+    },
+    {
+     "n": 6,
+     "tag": "footer",
+     "id": "",
+     "cls": "footer closing",
+     "top": 3554,
+     "h": 657,
+     "hScreens": 0.73,
+     "offGrid": 657,
+     "tiles": [
+      {
+       "file": "desktop-sec-06-a.jpg",
+       "scrollY": 3311,
+       "cutTop": 243,
+       "height": 657
+      }
+     ]
+    }
+   ],
+   "consoleErrors": []
+  }
+ },
+ "at": "2026-11-29T09:18:46.667Z"
+}

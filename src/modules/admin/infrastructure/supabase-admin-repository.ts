@@ -10,6 +10,7 @@ import type {
   AdminVariantStockRow,
   AdminVoucherInput,
   AdminVoucherItem,
+  CustomerSummary,
   DashboardStats,
   ListOrdersQuery,
   ManualRefundItem,
@@ -187,6 +188,38 @@ export class SupabaseAdminRepository implements AdminRepository, AuditLogger {
     })
 
     return { orders, total: count ?? orders.length }
+  }
+
+  async listCustomers(query?: { search?: string }): Promise<CustomerSummary[]> {
+    let q = this.supabase
+      .from('v_customers_summary')
+      .select('*')
+      .order('total_spend', { ascending: false })
+
+    if (query?.search && query.search.trim()) {
+      const s = `%${query.search.trim()}%`
+      q = q.or(`buyer_name.ilike.${s},buyer_phone.ilike.${s},buyer_email.ilike.${s}`)
+    }
+
+    const { data, error } = await q
+    if (error) {
+      console.error('SupabaseAdminRepository.listCustomers error:', error)
+      return []
+    }
+
+    return (data ?? []).map((row) => ({
+      buyerPhone: row.buyer_phone ?? '',
+      buyerName: row.buyer_name ?? 'Pelanggan',
+      buyerEmail: row.buyer_email,
+      lastAddress: row.last_address,
+      cityName: row.city_name,
+      provinceName: row.province_name,
+      totalOrders: Number(row.total_orders ?? 0),
+      paidOrders: Number(row.paid_orders ?? 0),
+      totalSpend: Number(row.total_spend ?? 0),
+      firstOrderAt: row.first_order_at ?? '',
+      lastOrderAt: row.last_order_at ?? '',
+    }))
   }
 
   async getOrderDetail(id: string): Promise<AdminOrderDetail | null> {

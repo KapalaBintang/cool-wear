@@ -30,28 +30,31 @@ import {
   type StoredOrder,
 } from '@/shared/lib/order-storage'
 import type { BuyerOrderDto } from '@/modules/checkout/contracts'
+import { ThemeToggle } from '@/components/theme-toggle'
 
 function OrderShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-chalk text-ink">
-      <header className="border-b border-line bg-surface">
+      <header className="border-b border-[#282C35] bg-[#111318] text-[#F5F3EE]">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-8">
-          <Link href="/" className="display text-3xl">
-            JPSCO<span className="text-flare">.</span>
+          <Link href="/" className="nav__logo text-[#F5F3EE]">
+            <span className="mark" data-mark="ring" aria-hidden="true" />
+            <span>Coolwear</span>
           </Link>
-          <div className="flex items-center gap-4 sm:gap-6 text-xs font-semibold uppercase tracking-[.12em]">
+          <div className="flex items-center gap-4 sm:gap-6 text-sm font-medium">
             <Link
               href="/pesanan"
-              className="hover:text-pitch underline underline-offset-4"
+              className="text-[#F5F3EE] transition-colors hover:text-[#C6F24A]"
             >
               Pesanan saya
             </Link>
             <Link
               href="/lacak-pesanan"
-              className="hover:text-pitch underline underline-offset-4"
+              className="text-[#F5F3EE] transition-colors hover:text-[#C6F24A]"
             >
               Lacak pesanan
             </Link>
+            <ThemeToggle className="size-10 border-[#282C35] bg-[#191C23] text-[#F5F3EE]" />
           </div>
         </div>
       </header>
@@ -418,18 +421,18 @@ export function PaymentPage() {
                     <span>Perhatian: Pembayaran Perlu Tindak Lanjut</span>
                   </div>
                   <p className="mt-2 text-sm leading-relaxed">
-                    Pembayaran diterima setelah pesanan kedaluwarsa, hubungi JPSCO via WhatsApp agar pesanan dapat diproses secara manual atau dilakukan pengembalian dana.
+                    Pembayaran diterima setelah pesanan kedaluwarsa, hubungi Coolwear via WhatsApp agar pesanan dapat diproses secara manual atau dilakukan pengembalian dana.
                   </p>
                   <div className="mt-3">
                     <a
                       href={`https://wa.me/6281234567890?text=${encodeURIComponent(
-                        `Halo JPSCO, saya ingin konfirmasi pembayaran untuk pesanan ${order.orderNumber} yang berstatus kedaluwarsa.`,
+                        `Halo Coolwear, saya ingin konfirmasi pembayaran untuk pesanan ${order.orderNumber} yang berstatus kedaluwarsa.`,
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-2 bg-pitch px-4 py-2 text-xs font-bold uppercase tracking-wider text-chalk hover:opacity-90"
                     >
-                      Hubungi JPSCO via WhatsApp
+                      Hubungi Coolwear via WhatsApp
                     </a>
                   </div>
                 </div>
@@ -628,7 +631,7 @@ export function PaymentPage() {
 const timeline = [
   { title: 'Menunggu Pembayaran', detail: 'Pesanan dibuat, menunggu pembayaran.', icon: Clock3 },
   { title: 'Dibayar', detail: 'Pembayaran berhasil dikonfirmasi.', icon: Check },
-  { title: 'Diproses', detail: 'Pesanan disiapkan oleh tim JPSCO.', icon: PackageCheck },
+  { title: 'Diproses', detail: 'Pesanan disiapkan oleh tim Coolwear.', icon: PackageCheck },
   { title: 'Dikirim', detail: 'Paket dalam perjalanan menuju alamatmu.', icon: Truck },
   { title: 'Selesai', detail: 'Pesanan diterima. Terima kasih!', icon: Check },
 ]
@@ -912,18 +915,18 @@ export function OrderSuccessPage() {
                 <span>Perhatian: Pembayaran Perlu Tindak Lanjut</span>
               </div>
               <p className="mt-2 text-sm leading-relaxed">
-                Pembayaran diterima setelah pesanan kedaluwarsa, hubungi JPSCO via WhatsApp agar pesanan dapat diproses secara manual atau dilakukan pengembalian dana.
+                Pembayaran diterima setelah pesanan kedaluwarsa, hubungi Coolwear via WhatsApp agar pesanan dapat diproses secara manual atau dilakukan pengembalian dana.
               </p>
               <div className="mt-3">
                 <a
                   href={`https://wa.me/6281234567890?text=${encodeURIComponent(
-                    `Halo JPSCO, saya ingin konfirmasi pembayaran untuk pesanan ${order.orderNumber} yang berstatus kedaluwarsa.`,
+                    `Halo Coolwear, saya ingin konfirmasi pembayaran untuk pesanan ${order.orderNumber} yang berstatus kedaluwarsa.`,
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 bg-pitch px-4 py-2 text-xs font-bold uppercase tracking-wider text-chalk hover:opacity-90"
                 >
-                  Hubungi JPSCO via WhatsApp
+                  Hubungi Coolwear via WhatsApp
                 </a>
               </div>
             </div>
@@ -1011,7 +1014,7 @@ export function OrderSuccessPage() {
             </div>
 
             <a
-              href={`https://wa.me/?text=${encodeURIComponent(`Halo JPSCO, saya ingin bertanya tentang pesanan ${id}.`)}`}
+              href={`https://wa.me/?text=${encodeURIComponent(`Halo Coolwear, saya ingin bertanya tentang pesanan ${id}.`)}`}
               target="_blank"
               rel="noreferrer"
               className="mt-6 inline-flex min-h-11 items-center gap-2 border border-ink px-4 text-xs font-semibold uppercase tracking-[.1em] hover:bg-ink hover:text-chalk"
@@ -1230,7 +1233,7 @@ export function OrdersListPage() {
       <OrderTitle
         eyebrow="Aktivitas Belanja"
         title="Pesanan Saya"
-        detail="Pantau status pembayaran, proses penyiapan paket, dan pengiriman pesananmu di JPSCO."
+        detail="Pantau status pembayaran, proses penyiapan paket, dan pengiriman pesananmu di Coolwear."
       />
 
       {mounted && recentOrders.length > 0 ? (

@@ -17,7 +17,7 @@ const fetcher = (url: string) =>
     return res.json()
   })
 
-const categories: ProductCategory[] = ['Seragam Anak', 'Jersey', 'Baju Sepak Bola', 'Futsal']
+const categories: ProductCategory[] = ['Kaus', 'Jaket', 'Hoodie', 'Aksesori']
 const statuses = ['Perlu diproses', 'Diproses', 'Dikirim', 'Selesai', 'Dibatalkan'] as const
 const panel = 'border border-line bg-surface'
 const inputClass = 'min-h-10 w-full border border-line bg-chalk px-3 text-sm outline-none transition focus:border-pitch focus:ring-2 focus:ring-pitch/10'
@@ -136,7 +136,7 @@ export function AdminDashboard() {
       <PageHeading
         eyebrow={todayLabel}
         title="Ringkasan toko"
-        detail="Pantau performa dan aktivitas terbaru JPSCO."
+        detail="Pantau performa dan aktivitas terbaru Coolwear."
         action={
           <Link
             href="/admin/pesanan"
@@ -313,7 +313,7 @@ function OrderStatus({ status }: { status: AdminOrder['status'] }) {
 }
 
 type ProductDraft = { name: string; category: ProductCategory; description: string; material: string; price: number; comparePrice: number | null; images: string[]; variants: Array<{ id?: string; size: string; color: string; stock: number }> }
-const emptyDraft = (): ProductDraft => ({ name: '', category: 'Jersey', description: '', material: '', price: 0, comparePrice: null, images: [], variants: [{ size: 'S', color: 'Hitam', stock: 0 }] })
+const emptyDraft = (): ProductDraft => ({ name: '', category: 'Kaus', description: '', material: '', price: 0, comparePrice: null, images: [], variants: [{ size: 'S', color: 'Hitam', stock: 0 }] })
 function ProductEditor({ initial, onClose, onSave }: { initial?: AdminProduct; onClose: () => void; onSave: (draft: ProductDraft) => void }) {
   const [draft, setDraft] = useState<ProductDraft>(initial ? { name: initial.name, category: initial.category, description: initial.description, material: initial.material, price: initial.price, comparePrice: initial.comparePrice, images: [...initial.images], variants: initial.variants.map(variant => ({ ...variant })) } : emptyDraft())
   const update = <K extends keyof ProductDraft>(key: K, value: ProductDraft[K]) => setDraft(current => ({ ...current, [key]: value }))
@@ -390,7 +390,7 @@ function ProductEditor({ initial, onClose, onSave }: { initial?: AdminProduct; o
                 value={draft.name}
                 onChange={(event) => update('name', event.target.value)}
                 className={inputClass}
-                placeholder="Contoh: Jersey Home Junior"
+                placeholder="Contoh: Kaus Oversize Heavyweight"
               />
             </label>
             <label className="md:col-span-1">
@@ -423,7 +423,7 @@ function ProductEditor({ initial, onClose, onSave }: { initial?: AdminProduct; o
                 value={draft.material}
                 onChange={(event) => update('material', event.target.value)}
                 className={inputClass}
-                placeholder="Dry-fit ringan"
+                placeholder="Katun combed 20s 240 gsm"
               />
             </label>
             <div className="grid grid-cols-2 gap-2 sm:gap-3 md:col-span-1">

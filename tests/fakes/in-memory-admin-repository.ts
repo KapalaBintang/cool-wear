@@ -7,6 +7,7 @@ import type {
   AdminVariantStockRow,
   AdminVoucherInput,
   AdminVoucherItem,
+  CustomerSummary,
   DashboardStats,
   ListOrdersQuery,
   ManualRefundItem,
@@ -128,6 +129,55 @@ export class InMemoryAdminRepository
     }))
 
     return { orders: summaries, total: summaries.length }
+  }
+
+  async listCustomers(query?: { search?: string }): Promise<CustomerSummary[]> {
+    const customerMap = new Map<string, CustomerSummary>()
+
+    for (const order of this.orders.values()) {
+      const phone = order.buyer.phone
+      const isPaid = ['paid', 'processing', 'shipped', 'completed'].includes(order.status)
+      const existing = customerMap.get(phone)
+
+      if (existing) {
+        existing.totalOrders += 1
+        if (isPaid) {
+          existing.paidOrders += 1
+          existing.totalSpend += order.total
+        }
+        if (order.createdAt > existing.lastOrderAt) {
+          existing.lastOrderAt = order.createdAt
+          existing.lastAddress = order.buyer.addressLine
+        }
+      } else {
+        customerMap.set(phone, {
+          buyerPhone: phone,
+          buyerName: order.buyer.name,
+          buyerEmail: order.buyer.email,
+          lastAddress: order.buyer.addressLine,
+          cityName: order.buyer.cityName ?? null,
+          provinceName: order.buyer.provinceName ?? null,
+          totalOrders: 1,
+          paidOrders: isPaid ? 1 : 0,
+          totalSpend: isPaid ? order.total : 0,
+          firstOrderAt: order.createdAt,
+          lastOrderAt: order.createdAt,
+        })
+      }
+    }
+
+    let result = Array.from(customerMap.values())
+    if (query?.search && query.search.trim()) {
+      const s = query.search.toLowerCase()
+      result = result.filter(
+        (c) =>
+          c.buyerName.toLowerCase().includes(s) ||
+          c.buyerPhone.includes(s) ||
+          (c.buyerEmail && c.buyerEmail.toLowerCase().includes(s))
+      )
+    }
+
+    return result.sort((a, b) => b.totalSpend - a.totalSpend)
   }
 
   async getOrderDetail(id: string): Promise<AdminOrderDetail | null> {

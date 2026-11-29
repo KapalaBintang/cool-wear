@@ -3,24 +3,47 @@
 import { useEffect, useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
 
-export function ThemeToggle() {
-  const [isDark, setIsDark] = useState(false)
+const THEME_COOKIE = 'coolwear-theme'
+
+export function ThemeToggle({ className = '' }: { className?: string }) {
+  const [dark, setDark] = useState(false)
+  const [mounted, setMounted] = useState(false)
 
   useEffect(() => {
-    const savedTheme = document.cookie.split('; ').find(value => value.startsWith('jpsco-theme='))?.split('=')[1]
-    const shouldUseDark = savedTheme === 'dark'
-    document.documentElement.classList.toggle('dark', shouldUseDark)
-    setIsDark(shouldUseDark)
+    setMounted(true)
+    setDark(document.documentElement.classList.contains('dark'))
   }, [])
 
-  const toggleTheme = () => {
-    const nextIsDark = !document.documentElement.classList.contains('dark')
-    document.documentElement.classList.toggle('dark', nextIsDark)
-    document.cookie = `jpsco-theme=${nextIsDark ? 'dark' : 'light'}; Path=/; Max-Age=31536000; SameSite=Lax`
-    setIsDark(nextIsDark)
+  const toggle = () => {
+    const next = !dark
+    setDark(next)
+    document.documentElement.classList.toggle('dark', next)
+    document.cookie = `${THEME_COOKIE}=${next ? 'dark' : 'light'}; path=/; max-age=31536000; SameSite=Lax`
+    try {
+      window.localStorage.setItem(THEME_COOKIE, next ? 'dark' : 'light')
+    } catch {
+      // ignore storage restrictions
+    }
   }
 
-  return <button type="button" onClick={toggleTheme} aria-label={`Aktifkan tema ${isDark ? 'terang' : 'gelap'}`} aria-pressed={isDark} className="inline-flex size-10 items-center justify-center" title={isDark ? 'Gunakan tema terang' : 'Gunakan tema gelap'}>
-    {isDark ? <Sun size={19} strokeWidth={1.5} /> : <Moon size={19} strokeWidth={1.5} />}
-  </button>
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-label={dark ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'}
+      aria-pressed={dark}
+      title={dark ? 'Mode terang' : 'Mode gelap'}
+      className={`inline-flex size-11 items-center justify-center rounded-full border border-line bg-chalk text-ink transition-colors hover:border-flare ${className}`}
+    >
+      {mounted ? (
+        dark ? (
+          <Sun size={17} strokeWidth={1.75} aria-hidden="true" />
+        ) : (
+          <Moon size={17} strokeWidth={1.75} aria-hidden="true" />
+        )
+      ) : (
+        <span className="size-4" aria-hidden="true" />
+      )}
+    </button>
+  )
 }

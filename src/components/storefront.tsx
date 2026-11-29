@@ -1,170 +1,822 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Menu, Receipt, Search, ShoppingBag, X } from 'lucide-react'
-import { ThemeToggle } from '@/components/theme-toggle'
+import { ShoppingBag } from 'lucide-react'
 import { formatRupiah } from '@/shared/lib/money'
 import type { Product, Category } from '@/modules/catalog/domain/types'
 import { useCart } from '@/components/cart-context'
+import { ThemeToggle } from '@/components/theme-toggle'
+import { EditorialReveal, ParallaxFrame } from '@/components/motion-primitives'
+import CoreHero from '@/components/ui/syntra-hero'
+import {
+  MobileNav,
+  MobileNavHeader,
+  MobileNavMenu,
+  MobileNavToggle,
+  Navbar,
+  NavbarButton,
+  NavbarLogo,
+  NavBody,
+  NavItems,
+} from '@/components/ui/resizable-navbar'
+import SneakerProductHero, {
+  type SneakerSize,
+  type SneakerVariant,
+} from '@/components/ui/sneaker-product-hero'
 
-export function Button({ children, className = '', onClick, type = 'button' }: { children: React.ReactNode; className?: string; onClick?: () => void; type?: 'button' | 'submit' }) {
-  return <button type={type} onClick={onClick} className={`inline-flex min-h-11 items-center justify-center gap-2 border border-ink bg-ink px-5 py-3 text-xs font-semibold uppercase tracking-[.12em] text-chalk transition-colors duration-150 hover:bg-pitch ${className}`}>{children}</button>
-}
+const SUPABASE_IMG_BASE = `${process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://cgeyyrqpdfrlvkouuwzp.supabase.co'}/storage/v1/object/public/product-images`
 
-export function Badge({ children, tone = 'ink' }: { children: React.ReactNode; tone?: 'ink' | 'flare' | 'pitch' }) {
-  return <span className={`inline-flex items-center border px-2 py-1 text-[10px] font-semibold uppercase tracking-[.12em] ${tone === 'flare' ? 'border-flare bg-flare text-surface' : tone === 'pitch' ? 'border-pitch bg-pitch text-chalk' : 'border-ink bg-ink text-chalk'}`}>{children}</span>
-}
+/* --------------------------------------------------------------------------
+ * Shared Editorial Primitives (Full Light + Dark Mode via semantic tokens)
+ * -------------------------------------------------------------------------- */
 
-export function Price({ price, comparePrice }: { price: number; comparePrice: number | null }) {
-  const discount = comparePrice ? Math.round((1 - price / comparePrice) * 100) : 0
-  return <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1"><span className="price-number text-[22px] font-bold leading-none">{formatRupiah(price)}</span>{comparePrice && <><span className="price-number text-sm text-ink/50 line-through">{formatRupiah(comparePrice)}</span><Badge tone="flare">-{discount}%</Badge></>}</div>
-}
-
-export function SizeSelector({ sizes, value, onChange }: { sizes: string[]; value: string; onChange: (size: string) => void }) {
-  return <div className="flex flex-wrap gap-1.5" aria-label="Pilih ukuran">{sizes.map(size => <button key={size} type="button" onClick={() => onChange(size)} aria-pressed={value === size} className={`min-h-9 border px-2.5 text-xs transition-colors ${value === size ? 'border-ink bg-ink text-chalk' : 'border-line bg-surface hover:border-ink'}`}>{size}</button>)}</div>
-}
-
-export function QuantityStepper({ value, onChange }: { value: number; onChange: (value: number) => void }) {
-  return <div className="inline-flex h-10 items-center border border-line"><button aria-label="Kurangi jumlah" className="size-10" onClick={() => onChange(Math.max(1, value - 1))}>−</button><span className="price-number w-7 text-center">{value}</span><button aria-label="Tambah jumlah" className="size-10" onClick={() => onChange(value + 1)}>+</button></div>
-}
-
-export function SectionHeading({ eyebrow, title, action }: { eyebrow: string; title: string; action?: string }) {
-  return <div className="mb-6 flex items-end justify-between border-b border-ink pb-3"><div><p className="mb-1 text-[10px] font-semibold uppercase tracking-[.18em] text-pitch">{eyebrow}</p><h2 className="display text-4xl leading-[.9] sm:text-5xl">{title}</h2></div>{action && <a href="/produk" className="hidden items-center gap-2 text-xs font-semibold uppercase tracking-wider sm:flex">{action}<ArrowUpRight size={15} strokeWidth={1.5} /></a>}</div>
-}
-
-export function ProductCard({ product, index, onAdd, compact = false }: { product: Product; index: number; onAdd?: (size: string) => void; compact?: boolean }) {
-  const [selectedSize, setSelectedSize] = useState(product.variants[0]?.size ?? '')
-  const isSoldOut = product.variants.length === 0 || product.variants.every(variant => variant.stock <= 0)
-  const productNumber = index + 1
-  const hasAlternateImage = Boolean(product.images[1])
-  return <article className="min-w-0">
-    <a href={`/produk/${product.slug}`} className="relative block overflow-hidden border border-line bg-surface">
-      <div className="group relative aspect-[4/5] overflow-hidden bg-line">
-        <img src={product.images[0]} alt={`Pratinjau ${product.name}`} className={`absolute inset-0 h-full w-full object-cover ${hasAlternateImage ? 'transition-opacity duration-150 group-hover:opacity-0' : ''}`} />
-        {hasAlternateImage && <img src={product.images[1]} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-150 group-hover:opacity-100" />}
-      </div>
-      <span className="absolute left-2 top-2 bg-chalk/90 px-1.5 py-1 font-display text-xs font-bold tabular-nums">No. {String(productNumber).padStart(2, '0')}</span>
-      {isSoldOut && <span className="absolute inset-0 flex items-center justify-center bg-ink/55"><span className="border border-chalk px-4 py-2 text-xs font-semibold uppercase tracking-[.16em] text-chalk">Habis</span></span>}
-    </a>
-    <div className="flex min-h-[94px] flex-col gap-2 border-b border-line py-3">
-      <p className="text-[10px] font-semibold uppercase tracking-[.14em] text-ink/55">{product.category}</p>
-      <h3 className="min-h-10 text-[15px] font-semibold leading-5">{product.name}</h3>
-      <Price price={product.price} comparePrice={product.comparePrice} />
-      {!compact && <>
-        <SizeSelector sizes={product.variants.map(item => item.size)} value={selectedSize} onChange={setSelectedSize} />
-        <div className="mt-1 flex items-center justify-between gap-2"><span className="text-[10px] uppercase tracking-wider text-ink/60">Pilih ukuran</span><button onClick={() => onAdd?.(selectedSize)} disabled={isSoldOut} aria-label={`Tambah ${product.name}, ukuran ${selectedSize}, ke keranjang`} className="inline-flex min-h-9 items-center gap-1 border border-pitch px-2.5 text-[10px] font-semibold uppercase tracking-wider text-pitch transition-colors hover:bg-pitch hover:text-chalk disabled:cursor-not-allowed disabled:opacity-40">Tambah <ArrowDownRight size={13} /></button></div>
-      </>}
-    </div>
-  </article>
-}
-
-export function Header({ sectionPrefix = '' }: { cartCount?: number; sectionPrefix?: string }) {
-  const [searchOpen, setSearchOpen] = useState(false)
-  const [menuOpen, setMenuOpen] = useState(false)
-  const { count: cartCount } = useCart()
-  return <>
-    <div className="bg-pitch px-4 py-2 text-center text-[10px] font-medium uppercase tracking-[.16em] text-chalk">Kirim ke seluruh Indonesia · Jersey &amp; perlengkapan skuad muda</div>
-    <header className="sticky top-0 z-20 border-b border-line bg-chalk">
-      <div className="mx-auto flex h-[68px] max-w-[1440px] items-center justify-between px-4 sm:px-8">
-        <button className="mr-3 inline-flex size-10 items-center justify-center md:hidden" aria-label={menuOpen ? 'Tutup menu' : 'Buka menu'} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
-        <a href={sectionPrefix ? '/' : '#atas'} className="display text-[36px] leading-none tracking-[-.055em]">JPSCO<span className="text-flare">.</span></a>
-        <nav className="hidden items-center gap-7 md:flex">
-          <Link href="/produk" className="text-xs font-semibold uppercase tracking-[.12em] hover:text-pitch">Koleksi</Link>
-          <a href="/#pilihan" className="text-xs font-semibold uppercase tracking-[.12em] hover:text-pitch">Pilihan pekan ini</a>
-          <a href="/#tentang" className="text-xs font-semibold uppercase tracking-[.12em] hover:text-pitch">Tentang kami</a>
-          <Link href="/pesanan" className="text-xs font-semibold uppercase tracking-[.12em] text-pitch hover:underline underline-offset-4">Pesanan Saya</Link>
-        </nav>
-        <div className="flex items-center gap-1 sm:gap-3">
-          <a href="https://wa.me/6281234567890" className="hidden text-[10px] font-semibold uppercase tracking-[.12em] sm:block">WhatsApp ↗</a>
-          <ThemeToggle />
-          <Link
-            href="/pesanan"
-            aria-label="Lihat pesanan saya"
-            title="Pesanan Saya"
-            className="inline-flex size-10 items-center justify-center hover:text-pitch"
-          >
-            <Receipt size={19} strokeWidth={1.5} />
-          </Link>
-          <button aria-label="Cari produk" onClick={() => setSearchOpen(!searchOpen)} className="inline-flex size-10 items-center justify-center">
-            <Search size={19} strokeWidth={1.5} />
-          </button>
-          <Link href="/keranjang" aria-label={`Buka halaman keranjang, ${cartCount} barang`} className="relative inline-flex size-10 items-center justify-center">
-            <ShoppingBag size={19} strokeWidth={1.5} />
-            {cartCount > 0 && <span className="absolute right-0 top-0 flex size-[17px] items-center justify-center bg-flare text-[10px] font-semibold text-surface">{cartCount}</span>}
-          </Link>
-        </div>
-      </div>
-      {menuOpen && (
-        <nav className="grid border-t border-line bg-chalk px-5 py-4 md:hidden">
-          <Link className="border-b border-line py-3 text-sm font-semibold uppercase" href="/produk" onClick={() => setMenuOpen(false)}>Koleksi</Link>
-          <a className="border-b border-line py-3 text-sm font-semibold uppercase" href="/#pilihan" onClick={() => setMenuOpen(false)}>Pilihan pekan ini</a>
-          <a className="border-b border-line py-3 text-sm font-semibold uppercase" href="/#tentang" onClick={() => setMenuOpen(false)}>Tentang kami</a>
-          <Link className="py-3 text-sm font-semibold uppercase text-pitch flex items-center justify-between" href="/pesanan" onClick={() => setMenuOpen(false)}>
-            <span>Pesanan Saya</span>
-            <Receipt size={16} />
-          </Link>
-        </nav>
-      )}
-      {searchOpen && <div className="border-t border-line px-4 py-3"><label className="mx-auto flex max-w-3xl items-center gap-3"><Search size={17} /><span className="sr-only">Cari produk</span><input autoFocus placeholder="Cari jersey, ukuran, atau skuad..." className="w-full bg-transparent text-sm outline-none placeholder:text-ink/45" /></label></div>}
-    </header>
-  </>
-}
-
-export function Footer({ sectionPrefix = '' }: { sectionPrefix?: string }) {
-  return <footer id="tentang" className="bg-ink text-chalk"><div className="mx-auto grid max-w-[1440px] gap-10 px-5 py-12 sm:grid-cols-2 sm:px-8 lg:grid-cols-4 lg:py-16"><div className="sm:col-span-2"><a href={sectionPrefix ? '/' : '#atas'} className="display text-5xl">JPSCO<span className="text-flare">.</span></a><p className="mt-3 max-w-sm text-sm leading-6 text-chalk/70">Perlengkapan hari pertandingan untuk generasi lapangan berikutnya. Dibuat untuk main, bukan cuma gaya.</p></div><div><p className="mb-4 text-[10px] font-semibold uppercase tracking-[.18em] text-chalk/50">Jelajahi</p><div className="flex flex-col gap-2 text-sm"><a href={`${sectionPrefix}#koleksi`}>Semua koleksi</a><a href={`${sectionPrefix}#pilihan`}>Terlaris</a><Link href="/pesanan">Pesanan Saya</Link><Link href="/lacak-pesanan">Lacak Pesanan</Link><a href={`${sectionPrefix}#tentang`}>Cerita JPSCO</a></div></div><div><p className="mb-4 text-[10px] font-semibold uppercase tracking-[.18em] text-chalk/50">Hubungi kami</p><div className="flex flex-col gap-2 text-sm"><a href="https://wa.me/6281234567890">WhatsApp toko ↗</a><a href="mailto:halo@jpsco.id">halo@jpsco.id</a></div></div></div><div className="border-t border-chalk/20 px-5 py-4 text-[10px] uppercase tracking-[.14em] text-chalk/50 sm:px-8"><div className="mx-auto flex max-w-[1440px] justify-between"><span>© 2025 JPSCO · Main bareng.</span><span>Dirancang untuk lapangan.</span></div></div></footer>
-}
-
-export function Storefront({
-  initialProducts = [],
-  initialCategories = [],
+export function Button({
+  children,
+  className = '',
+  onClick,
+  type = 'button',
+  variant = 'primary',
 }: {
-  initialProducts?: Product[]
-  initialCategories?: Category[]
+  children: React.ReactNode
+  className?: string
+  onClick?: () => void
+  type?: 'button' | 'submit' | 'reset'
+  variant?: 'primary' | 'secondary'
 }) {
-  const { addItem } = useCart()
-  const [filter, setFilter] = useState('Semua')
-  const [query, setQuery] = useState('')
-  const categories = initialCategories.length > 0
-    ? ['Semua', ...initialCategories.map((c) => c.name)]
-    : ['Semua', 'Seragam Anak', 'Jersey', 'Baju Sepak Bola', 'Futsal']
-
-  const shownProducts = useMemo(
-    () =>
-      initialProducts.filter(
-        (product) =>
-          (filter === 'Semua' || product.category === filter) &&
-          product.name.toLowerCase().includes(query.toLowerCase())
-      ),
-    [initialProducts, filter, query]
+  const base = variant === 'secondary' ? 'btn btn--secondary' : 'btn btn--primary'
+  return (
+    <button type={type} onClick={onClick} className={`${base} ${className}`}>
+      {children}
+    </button>
   )
-  const heroProduct = initialProducts[0]
+}
+
+export function Badge({
+  children,
+  tone = 'neutral',
+}: {
+  children: React.ReactNode
+  tone?: 'neutral' | 'pitch' | 'flare' | 'muted'
+}) {
+  const tones = {
+    neutral: 'border-line bg-surface text-ink',
+    pitch: 'border-ink bg-ink text-chalk',
+    flare: 'border-[#C6F24A] bg-[#C6F24A] text-[#111318]',
+    muted: 'border-line bg-chalk text-muted-foreground',
+  }
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[12px] font-semibold leading-tight ${tones[tone]}`}
+    >
+      {children}
+    </span>
+  )
+}
+
+export function Price({
+  price,
+  comparePrice,
+  size = 'md',
+}: {
+  price: number
+  comparePrice?: number | null
+  size?: 'md' | 'lg'
+}) {
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+      <span
+        className={`price-number font-semibold leading-none text-ink ${size === 'lg' ? 'text-2xl sm:text-3xl' : 'text-base'
+          }`}
+      >
+        {formatRupiah(price)}
+      </span>
+      {comparePrice && comparePrice > price ? (
+        <span className="price-number text-sm text-muted-foreground line-through">
+          {formatRupiah(comparePrice)}
+        </span>
+      ) : null}
+    </div>
+  )
+}
+
+export function SizePill({
+  size,
+  selected,
+  disabled,
+  onSelect,
+}: {
+  size: string
+  selected: boolean
+  disabled?: boolean
+  onSelect: () => void
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onSelect}
+      aria-pressed={selected}
+      className={`min-h-11 min-w-14 rounded-full border px-4 text-sm font-medium transition-colors ${disabled
+        ? 'cursor-not-allowed border-line bg-surface text-muted-foreground/45 line-through'
+        : selected
+          ? 'border-[#C6F24A] bg-[#C6F24A] text-[#111318] font-semibold'
+          : 'border-line bg-chalk text-ink hover:border-ink'
+        }`}
+    >
+      {size}
+    </button>
+  )
+}
+
+export function QuantityStepper({
+  value,
+  max = 99,
+  onChange,
+}: {
+  value: number
+  max?: number
+  onChange: (next: number) => void
+}) {
+  return (
+    <div className="inline-flex h-11 items-center rounded-full border border-line bg-chalk">
+      <button
+        type="button"
+        onClick={() => onChange(Math.max(1, value - 1))}
+        aria-label="Kurangi jumlah"
+        className="flex size-11 items-center justify-center rounded-l-full text-base font-medium text-ink transition-colors hover:bg-surface"
+      >
+        −
+      </button>
+      <span className="price-number w-9 text-center text-sm font-medium text-ink">{value}</span>
+      <button
+        type="button"
+        onClick={() => onChange(Math.min(max, value + 1))}
+        aria-label="Tambah jumlah"
+        className="flex size-11 items-center justify-center rounded-r-full text-base font-medium text-ink transition-colors hover:bg-surface"
+      >
+        +
+      </button>
+    </div>
+  )
+}
+
+export function SectionHeading({
+  eyebrow,
+  title,
+  action,
+}: {
+  eyebrow?: string
+  title: string
+  action?: { label: string; href: string }
+}) {
+  return (
+    <div className="mb-8 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
+      <div>
+        {eyebrow ? (
+          <p className="mb-2 text-[13px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+            {eyebrow}
+          </p>
+        ) : null}
+        <h2 className="display text-3xl leading-[1.08] tracking-[-0.03em] text-ink sm:text-4xl">
+          {title}
+        </h2>
+      </div>
+      {action ? (
+        <Link href={action.href} className="link text-sm font-semibold text-ink">
+          {action.label}
+        </Link>
+      ) : null}
+    </div>
+  )
+}
+
+/* --------------------------------------------------------------------------
+ * Editorial Product Card (Interactive hover zoom + subtle lift, Light & Dark)
+ * -------------------------------------------------------------------------- */
+
+export function ProductCard({
+  product,
+}: {
+  product: Product
+  index?: number
+  compact?: boolean
+}) {
+  const totalStock = product.variants.reduce((sum, v) => sum + v.stock, 0)
+  const availableSizes = product.variants.filter((v) => v.stock > 0).length
+  const coverImage =
+    product.images[0] ?? `${SUPABASE_IMG_BASE}/coolwear-kaus-oversize-heavy-putih.jpg`
 
   return (
-    <div id="atas" className="min-h-screen">
-      <Header />
-      <main>
-        <section className="mx-auto grid max-w-[1440px] grid-cols-1 border-b border-ink md:grid-cols-[1.05fr_.95fr]">
-          <div className="relative flex min-h-[460px] flex-col justify-between overflow-hidden bg-pitch px-5 py-8 text-chalk sm:min-h-[540px] sm:px-10 sm:py-10 lg:min-h-[620px] lg:px-14">
-            <span className="hero-reveal text-[10px] font-semibold uppercase tracking-[.2em] text-chalk/65">Katalog lapangan · Edisi 01 / 25</span>
-            <span aria-hidden="true" className="pointer-events-none absolute -right-4 top-12 display select-none text-[280px] leading-none text-chalk/[.055] sm:text-[390px]">01</span>
-            <div className="relative z-10 max-w-[650px]"><p className="hero-reveal mb-4 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.2em]"><span className="h-px w-8 bg-flare" />Dibuat untuk yang terus bergerak</p><h1 className="hero-reveal display max-w-[600px] text-[clamp(4rem,12vw,9rem)] leading-[.78]">Mainnya<br />serius.<br /><span className="text-chalk/60">Gayanya</span><br /><span className="text-flare">bebas.</span></h1><p className="hero-reveal mt-6 max-w-sm text-sm leading-6 text-chalk/75 sm:text-base">Jersey dan perlengkapan bola anak yang siap nemenin setiap menit di lapangan.</p><a href="#koleksi" className="hero-reveal mt-7 inline-flex min-h-12 items-center gap-4 bg-flare px-5 text-xs font-semibold uppercase tracking-[.14em] text-surface transition-colors hover:bg-surface hover:text-ink">Lihat koleksi <ArrowRight size={16} /></a></div>
-            <div className="relative z-10 mt-10 flex items-center justify-between border-t border-chalk/25 pt-3 text-[10px] uppercase tracking-[.16em] text-chalk/60"><span>Jersey · Futsal · Kit junior</span><span>01 — 12</span></div>
+    <article className="tile group flex flex-col transition-transform duration-300 hover:-translate-y-0.5">
+      <Link
+        href={`/produk/${product.slug}`}
+        className="flex flex-col focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flare"
+      >
+        <div className="tile__media m-zoom relative aspect-[4/5] w-full overflow-hidden rounded-[12px] border border-line bg-surface">
+          <img
+            src={coverImage}
+            alt={product.name}
+            loading="lazy"
+            className="h-full w-full object-cover"
+          />
+          {product.isNew ? (
+            <span className="absolute left-3 top-3 rounded-full bg-[#C6F24A] px-2.5 py-0.5 text-[11px] font-bold tracking-[0.08em] text-[#111318] uppercase">
+              Limited Drop
+            </span>
+          ) : null}
+        </div>
+        <div className="pt-3.5 text-left">
+          <p className="text-[13px] font-medium text-muted-foreground">
+            {product.category} · {totalStock > 0 ? `${availableSizes} ukuran` : 'Stok habis'}
+          </p>
+          <p className="mt-1 text-base font-semibold leading-snug text-ink transition-colors group-hover:underline">
+            {product.name}
+          </p>
+          <div className="mt-1.5">
+            <Price price={product.price} comparePrice={product.comparePrice} />
           </div>
-          <div className="relative min-h-[390px] overflow-hidden border-t border-ink bg-line md:min-h-0 md:border-l md:border-t-0">
-            <img src={heroProduct?.images[0] || 'https://placehold.co/600x750/F3EFE6/121212?text=GARUDA+MUDA'} alt={heroProduct?.name || 'Jersey JPSCO'} className="absolute inset-0 h-full w-full object-cover" />
-            <div className="absolute inset-x-0 bottom-0 flex items-end justify-between bg-ink p-5 text-surface sm:p-8"><div><p className="mb-2 text-[10px] uppercase tracking-[.18em]">Sorotan pekan ini · No. 01</p><p className="display text-3xl sm:text-4xl">Generasi lapangan</p></div><a href="#pilihan" aria-label="Lihat produk pilihan" className="inline-flex size-11 items-center justify-center border border-surface/70"><ArrowDownRight /></a></div>
+        </div>
+      </Link>
+    </article>
+  )
+}
+
+/* --------------------------------------------------------------------------
+ * Fixed Editorial Header with Dark/Light ThemeToggle
+ * -------------------------------------------------------------------------- */
+
+export function Header({ active }: { active?: string; sectionPrefix?: string }) {
+  const { count: totalQty } = useCart()
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  const navItems = [
+    { key: 'produk', name: 'Katalog', link: '/produk' },
+    { key: 'lacak', name: 'Lacak Pesanan', link: '/lacak-pesanan' },
+  ]
+
+  return (
+    <Navbar>
+      <a className="skip-link" href="#top">
+        Lewati ke konten
+      </a>
+
+      {/* Desktop Resizable Navigation */}
+      <NavBody>
+        <NavbarLogo />
+        <NavItems items={navItems} activeKey={active} />
+        <div className="relative z-20 flex items-center gap-1.5">
+
+          <ThemeToggle className="size-9 border-[#282C35] bg-[#191C23] text-[#F5F3EE] hover:border-[#C6F24A]" />
+          <NavbarButton
+            href="/keranjang"
+            variant="outline"
+            aria-label={`Buka halaman keranjang belanja, ${totalQty} barang`}
+            className="px-3.5 py-2"
+          >
+            <ShoppingBag size={15} aria-hidden="true" />
+            <span>Keranjang ({totalQty})</span>
+          </NavbarButton>
+          <NavbarButton href="/produk" variant="primary" className="px-4 py-2">
+            Belanja Drop
+          </NavbarButton>
+        </div>
+      </NavBody>
+
+      {/* Mobile Resizable Navigation */}
+      <MobileNav>
+        <MobileNavHeader>
+          <NavbarLogo onClick={() => setMenuOpen(false)} />
+          <div className="flex items-center gap-2">
+            <Link
+              href="/keranjang"
+              onClick={() => setMenuOpen(false)}
+              aria-label={`Buka halaman keranjang belanja, ${totalQty} barang`}
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#282C35] bg-[#191C23] px-3 text-sm font-medium text-[#F5F3EE] transition-colors hover:border-[#C6F24A]"
+            >
+              <ShoppingBag size={15} aria-hidden="true" />
+              <span className="price-number">{totalQty}</span>
+            </Link>
+            <ThemeToggle className="size-10 border-[#282C35] bg-[#191C23] text-[#F5F3EE] hover:border-[#C6F24A]" />
+            <MobileNavToggle
+              isOpen={menuOpen}
+              onClick={() => setMenuOpen((prev) => !prev)}
+            />
+          </div>
+        </MobileNavHeader>
+
+        <MobileNavMenu isOpen={menuOpen} onClose={() => setMenuOpen(false)}>
+          <nav aria-label="Navigasi seluler" className="flex w-full flex-col gap-1">
+            {navItems.map((item) => (
+              <Link
+                key={item.key}
+                href={item.link}
+                onClick={() => setMenuOpen(false)}
+                aria-current={active === item.key ? 'page' : undefined}
+                className={`w-full rounded-xl px-3 py-2.5 text-base font-medium transition-colors ${active === item.key
+                  ? 'bg-surface font-semibold text-ink'
+                  : 'text-muted-foreground hover:bg-surface hover:text-ink'
+                  }`}
+              >
+                {item.name}
+              </Link>
+            ))}
+          </nav>
+          <div className="flex w-full flex-col gap-2.5 border-t border-line pt-4">
+            <NavbarButton
+              href="/keranjang"
+              variant="outline"
+              onClick={() => setMenuOpen(false)}
+              className="w-full py-2.5"
+            >
+              <ShoppingBag size={16} aria-hidden="true" />
+              <span>Keranjang ({totalQty})</span>
+            </NavbarButton>
+            <NavbarButton
+              href="/produk"
+              variant="primary"
+              onClick={() => setMenuOpen(false)}
+              className="w-full py-2.5"
+            >
+              Belanja Drop
+            </NavbarButton>
+          </div>
+        </MobileNavMenu>
+      </MobileNav>
+    </Navbar>
+  )
+}
+
+/* --------------------------------------------------------------------------
+ * Unified Closing + Footer (Charcoal #111318 & Electric Lime #C6F24A)
+ * -------------------------------------------------------------------------- */
+
+export function Footer({ sectionPrefix }: { sectionPrefix?: string } = {}) {
+  void sectionPrefix
+  return (
+    <footer className="footer closing" aria-labelledby="close-h">
+      <div className="wrap">
+        <div className="closing__cta close--type">
+          <div>
+            <span className="mb-3 inline-flex items-center rounded-full bg-[#C6F24A] px-3 py-1 text-[11px] font-bold tracking-[0.14em] text-[#111318] uppercase">
+              Limited Drop
+            </span>
+            <h2 id="close-h">Pilih siluet untuk rotasi harianmu.</h2>
+            <p className="t-lead">
+              Stok per ukuran diperbarui langsung dari gudang. Cek ongkos kirim otomatis sebelum membayar.
+            </p>
+          </div>
+          <Link className="btn btn--primary btn--xl" href="/produk">
+            Jelajahi rilisan
+            <svg className="m-arrow" viewBox="0 0 12 12" aria-hidden="true">
+              <path className="m-arrow__stem" d="M1 6h8" />
+              <path className="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" />
+            </svg>
+          </Link>
+        </div>
+
+        <div className="closing__links">
+          <div className="footer__grid">
+            <div>
+              <Link className="nav__logo" href="/">
+                <span className="mark" data-mark="ring" aria-hidden="true" />
+                Coolwear
+              </Link>
+              <p className="footer__lede">
+                Distro streetwear modern yang merilis kaus heavyweight boxy, jaket taktis, hoodie fleece, dan aksesori edisi terbatas.
+              </p>
+            </div>
+            <div className="footer__col">
+              <h3>Kategori</h3>
+              <ul>
+                <li>
+                  <Link href="/produk">Semua rilisan</Link>
+                </li>
+                <li>
+                  <Link href="/produk?kategori=Kaus">Kaus</Link>
+                </li>
+                <li>
+                  <Link href="/produk?kategori=Jaket">Jaket</Link>
+                </li>
+                <li>
+                  <Link href="/produk?kategori=Hoodie">Hoodie</Link>
+                </li>
+                <li>
+                  <Link href="/produk?kategori=Aksesori">Aksesori</Link>
+                </li>
+              </ul>
+            </div>
+            <div className="footer__col">
+              <h3>Pesanan</h3>
+              <ul>
+                <li>
+                  <Link href="/keranjang">Keranjang</Link>
+                </li>
+                <li>
+                  <Link href="/lacak-pesanan">Lacak pesanan</Link>
+                </li>
+                <li>
+                  <Link href="/pesanan">Riwayat pesanan</Link>
+                </li>
+                <li>
+                  <Link href="/admin">Panel admin</Link>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="footer__legal">
+            <span>© 2026 Coolwear Distro · Foto produk via Unsplash</span>
+            <span>Virtual Account &amp; QRIS · Pengiriman JNE, J&amp;T, SiCepat</span>
+          </div>
+        </div>
+      </div>
+    </footer>
+  )
+}
+
+/* --------------------------------------------------------------------------
+ * Dealt Moment: Scroll-linked Word-Highlight Statement (Light + Dark safe)
+ * -------------------------------------------------------------------------- */
+
+const STATEMENT_WORDS = [
+  'Streetwear',
+  'yang',
+  'dirancang',
+  'untuk',
+  'pemakaian',
+  'nyata.',
+  'Katun',
+  'heavyweight',
+  '240',
+  'gsm,',
+  'jahitan',
+  'rantai',
+  'bahu,',
+  'dan',
+  'potongan',
+  'boxy',
+  'yang',
+  'jatuh',
+  'tegas',
+  'tanpa',
+  'kehilangan',
+  'kenyamanan.',
+]
+
+function WordHighlightMoment() {
+  const sectionRef = useRef<HTMLElement>(null)
+  const [progress, setProgress] = useState(1)
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    if (mq.matches) {
+      setProgress(1)
+      return
+    }
+
+    const update = () => {
+      const el = sectionRef.current
+      if (!el) return
+      const rect = el.getBoundingClientRect()
+      const vh = window.innerHeight || 900
+      const raw = (vh * 0.78 - rect.top) / (vh * 0.55)
+      setProgress(Math.max(0, Math.min(1, raw)))
+    }
+
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+    }
+  }, [])
+
+  const activeCount = Math.round(progress * STATEMENT_WORDS.length)
+
+  return (
+    <section
+      ref={sectionRef}
+      className="td-section bg-surface"
+      id="konstruksi"
+      data-moment="word-highlight"
+      aria-labelledby="konstruksi-label"
+    >
+      <div className="wrap">
+        <p id="konstruksi-label" className="t-label mb-6">
+          Standar Konstruksi Coolwear
+        </p>
+        <p className="td-statement">
+          {STATEMENT_WORDS.map((word, index) => {
+            const isLit = index < activeCount
+            const isEmphasis = word === 'heavyweight' || word === 'boxy'
+            return (
+              <span
+                key={`${word}-${index}`}
+                className={`transition-colors duration-200 ${isLit
+                  ? isEmphasis
+                    ? 'rounded-md bg-[#C6F24A] px-1.5 font-semibold text-[#111318]'
+                    : 'text-ink'
+                  : 'text-muted-foreground/35'
+                  }`}
+              >
+                {word}{' '}
+              </span>
+            )
+          })}
+        </p>
+      </div>
+    </section>
+  )
+}
+
+/* --------------------------------------------------------------------------
+ * Main Storefront Homepage (Streetwear Editorial + 3D + Parallax)
+ * -------------------------------------------------------------------------- */
+
+export function Storefront({
+  initialProducts,
+}: {
+  initialProducts: Product[]
+  initialCategories: Category[]
+}) {
+  const { addItem } = useCart()
+  const featuredProducts = initialProducts.slice(0, 4)
+  const lowestPrice = useMemo(() => {
+    if (initialProducts.length === 0) return 119000
+    return Math.min(...initialProducts.map((p) => p.price))
+  }, [initialProducts])
+
+  // Map real Coolwear products from Supabase into the interactive GSAP hero variants
+  const heroVariants: SneakerVariant[] = useMemo(() => {
+    const pickStock = (slug: string, fallback: Record<string, number>) => {
+      const found = initialProducts.find((p) => p.slug === slug)
+      if (!found || found.variants.length === 0) return fallback
+      const map: Record<string, number> = {}
+      found.variants.forEach((v) => {
+        map[v.size] = v.stock
+      })
+      return map
+    }
+
+    const pickPrice = (slug: string, fallback: number) =>
+      initialProducts.find((p) => p.slug === slug)?.price ?? fallback
+
+    const pickImg = (slug: string, fallbackFile: string) =>
+      initialProducts.find((p) => p.slug === slug)?.images?.[0] ??
+      `${SUPABASE_IMG_BASE}/${fallbackFile}`
+
+    return [
+      {
+        name: 'Putih',
+        swatch: '#E5E4DF',
+        tint: '#85878C',
+        src: pickImg('kaus-oversize-heavy-putih', 'coolwear-kaus-oversize-heavy-putih.jpg'),
+        productSlug: 'kaus-oversize-heavy-putih',
+        subtitle: 'Kaus Oversize Heavyweight Putih',
+        price: pickPrice('kaus-oversize-heavy-putih', 169000),
+        stock: pickStock('kaus-oversize-heavy-putih', {
+          S: 8,
+          M: 5,
+          L: 0,
+          XL: 9,
+          XXL: 4,
+        }),
+      },
+      {
+        name: 'Hitam',
+        swatch: '#111318',
+        tint: '#52525B',
+        src: pickImg('kaus-boxy-statement-hitam', 'coolwear-kaus-boxy-statement-hitam.jpg'),
+        productSlug: 'kaus-boxy-statement-hitam',
+        subtitle: 'Kaus Boxy Statement Hitam',
+        price: pickPrice('kaus-boxy-statement-hitam', 179000),
+        stock: pickStock('kaus-boxy-statement-hitam', {
+          S: 8,
+          M: 5,
+          L: 0,
+          XL: 9,
+          XXL: 4,
+        }),
+      },
+      {
+        name: 'Terracotta',
+        swatch: '#B4654A',
+        tint: '#B4654A',
+        src: pickImg('jaket-bomber-taktis-terracotta', 'coolwear-jaket-bomber-taktis-terracotta.jpg'),
+        productSlug: 'jaket-bomber-taktis-terracotta',
+        subtitle: 'Jaket Bomber Taktis Terracotta',
+        price: pickPrice('jaket-bomber-taktis-terracotta', 389000),
+        stock: pickStock('jaket-bomber-taktis-terracotta', {
+          S: 8,
+          M: 5,
+          L: 0,
+          XL: 9,
+          XXL: 4,
+        }),
+      },
+      {
+        name: 'Olive',
+        swatch: '#556B2F',
+        tint: '#556B2F',
+        src: pickImg('jaket-field-cargo-olive', 'coolwear-jaket-field-cargo-olive.jpg'),
+        productSlug: 'jaket-field-cargo-olive',
+        subtitle: 'Jaket Field Cargo Olive',
+        price: pickPrice('jaket-field-cargo-olive', 419000),
+        stock: pickStock('jaket-field-cargo-olive', {
+          S: 8,
+          M: 5,
+          L: 0,
+          XL: 9,
+          XXL: 4,
+        }),
+      },
+    ]
+  }, [initialProducts])
+
+  const heroSizes: SneakerSize[] = [
+    { label: 'S', rating: 4.9, reviews: 42, stock: 8 },
+    { label: 'M', rating: 4.9, reviews: 64, stock: 5 },
+    { label: 'L', rating: 4.8, reviews: 28, stock: 0 },
+    { label: 'XL', rating: 4.9, reviews: 51, stock: 9 },
+    { label: 'XXL', rating: 4.9, reviews: 37, stock: 4 },
+  ]
+
+  const handleHeroAddToCart = ({
+    variant,
+    size,
+  }: {
+    variant: SneakerVariant
+    size: string
+    price: number
+  }) => {
+    const product =
+      initialProducts.find((p) => p.slug === variant.productSlug) ?? initialProducts[0]
+    if (!product) return
+    const matchedVariant =
+      product.variants.find((v) => v.size === size && v.stock > 0) ??
+      product.variants.find((v) => v.stock > 0)
+    if (!matchedVariant) return
+    addItem(product, matchedVariant.size, matchedVariant.color, 1)
+  }
+
+  return (
+    <>
+      <Header />
+
+      <main id="top">
+        {/* 1. Coolwear Interactive Exploded Core Hero */}
+        <CoreHero productCount={initialProducts.length || 12} lowestPrice={lowestPrice} />
+
+        {/* 2. Interactive GSAP Coolwear Lookbook Showcase */}
+        <div id="showcase" className="scroll-mt-[72px]">
+          <SneakerProductHero
+            variants={heroVariants}
+            sizes={heroSizes}
+            eyebrow="Coolwear · Limited Streetwear Drop"
+            title="Kaus Oversize Heavyweight Putih"
+            description="Potongan boxy dengan bahu turun (drop shoulder), katun combed 20s 240 gsm, dan kerah rib tebal 2,5 cm yang tidak mudah melar."
+            price={169000}
+            rating={4.9}
+            reviews={64}
+            currency="Rp"
+            lowStock={3}
+            toast="Keranjang Coolwear diperbarui"
+            likeColor="#C6F24A"
+            height="min(92svh, 820px)"
+            onAddToCart={handleHeroAddToCart}
+          />
+        </div>
+
+        {/* 3. Featured Collection (4-Column Editorial Grid) */}
+        <section className="td-section bg-chalk" id="koleksi" aria-labelledby="koleksi-h">
+          <div className="wrap">
+            <EditorialReveal>
+              <div className="mb-10 flex w-full flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
+                <h2 id="koleksi-h" className="max-w-2xl text-ink">
+                  Rilisan utama Coolwear.{' '}
+                  <span className="muted">Empat artikel pilihan siap kirim.</span>
+                </h2>
+                <Link href="/produk" className="link shrink-0 text-base font-semibold text-ink">
+                  Lihat semua rilisan
+                </Link>
+              </div>
+            </EditorialReveal>
+
+            {featuredProducts.length > 0 ? (
+              <div className="td-home-grid">
+                {featuredProducts.map((product) => (
+                  <ProductCard key={product.id} product={product} />
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-[12px] bg-surface p-10 text-left">
+                <p className="text-base text-muted-foreground">
+                  Produk sedang dimuat dari katalog. Buka halaman katalog untuk melihat daftar
+                  lengkap.
+                </p>
+              </div>
+            )}
           </div>
         </section>
-      <div className="overflow-hidden border-b border-ink bg-flare py-3 text-surface"><div className="flex min-w-max items-center gap-7 px-4 text-[10px] font-semibold uppercase tracking-[.19em]"><span>Untuk skuad muda</span><span aria-hidden="true">/</span><span>Dari latihan ke final</span><span aria-hidden="true">/</span><span>Jersey yang ikut bergerak</span><span aria-hidden="true">/</span><span>Untuk skuad muda</span><span aria-hidden="true">/</span><span>Dari latihan ke final</span></div></div>
-      <section id="koleksi" className="mx-auto max-w-[1440px] px-4 py-12 sm:px-8 sm:py-16 lg:py-20">
-        <SectionHeading eyebrow="Perlengkapan pilihan · 2025" title="Turun ke lapangan" action="Lihat semua" />
-        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex gap-2 overflow-x-auto pb-1">{categories.map(category => <button key={category} onClick={() => setFilter(category)} className={`shrink-0 border px-3 py-2 text-[10px] font-semibold uppercase tracking-[.1em] transition-colors ${filter === category ? 'border-ink bg-ink text-chalk' : 'border-line hover:border-ink'}`}>{category}</button>)}</div><label className="flex min-h-10 items-center gap-2 border-b border-line px-1"><Search size={15} strokeWidth={1.5} /><span className="sr-only">Cari produk</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Cari produk" className="w-36 bg-transparent text-xs outline-none placeholder:text-ink/50" /></label></div>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4 lg:gap-y-10">{shownProducts.slice(0, 8).map((product, index) => <ProductCard key={product.id} product={product} index={index} onAdd={selectedSize => { const variant = product.variants.find(item => item.size === selectedSize); if (variant) addItem(product, variant.size, variant.color) }} />)}</div>
-        <div className="mt-9 flex justify-center"><a href="/produk" className="inline-flex min-h-11 items-center gap-3 border border-ink px-5 text-xs font-semibold uppercase tracking-[.14em] transition-colors hover:bg-ink hover:text-chalk">Lihat semua produk <ArrowRight size={15} /></a></div>
-      </section>
-      <section id="pilihan" className="border-y border-ink bg-surface"><div className="mx-auto grid max-w-[1440px] md:grid-cols-[.9fr_1.1fr]"><div className="flex flex-col justify-between border-b border-ink p-5 sm:p-10 md:border-b-0 md:border-r lg:p-14"><div><p className="mb-4 text-[10px] font-semibold uppercase tracking-[.18em] text-pitch">Cerita dari pinggir lapangan · 001</p><h2 className="display max-w-xl text-6xl leading-[.83] sm:text-8xl">Bukan<br />cuma<br /><span className="text-pitch">seragam.</span></h2><p className="mt-6 max-w-md text-sm leading-6 text-ink/70">Setiap sesi latihan, tendangan pertama, sampai selebrasi kecil setelah gol. JPSCO hadir buat semua cerita yang mulai dari lapangan dekat rumah.</p></div><a href="#koleksi" className="mt-9 inline-flex items-center gap-3 border-b border-ink pb-2 text-xs font-semibold uppercase tracking-[.14em]">Kenali perlengkapannya <ArrowUpRight size={15} /></a></div><div className="grid grid-cols-2"><div className="flex aspect-square flex-col justify-between border-b border-r border-line p-4 sm:p-7"><span className="text-[10px] uppercase tracking-[.18em]">01 / Bahan</span><span className="display text-4xl leading-[.9] sm:text-6xl">Ringan<br />dipakai.</span><p className="max-w-[190px] text-xs leading-5 text-ink/60">Bahan pilihan untuk gerak yang lebih leluasa.</p></div><div className="flex aspect-square flex-col justify-between border-b border-line p-4 sm:p-7"><span className="text-[10px] uppercase tracking-[.18em]">02 / Ukuran</span><span className="display text-4xl leading-[.9] sm:text-6xl">Pas buat<br />skuad.</span><p className="max-w-[190px] text-xs leading-5 text-ink/60">Ukuran anak sampai dewasa, tinggal pilih.</p></div><div className="flex aspect-square flex-col justify-between border-r border-line p-4 sm:p-7"><span className="text-[10px] uppercase tracking-[.18em]">03 / Kirim</span><span className="display text-4xl leading-[.9] sm:text-6xl">Main di<br />mana saja.</span><p className="max-w-[190px] text-xs leading-5 text-ink/60">Kami kirim perlengkapanmu ke seluruh Indonesia.</p></div><div className="flex aspect-square flex-col justify-between bg-pitch p-4 text-chalk sm:p-7"><span className="text-[10px] uppercase tracking-[.18em] text-chalk/60">04 / JPSCO</span><span className="display text-5xl leading-[.85] sm:text-7xl">Siap<br />kick-off.</span><span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider">Cek koleksi <ArrowUpRight size={14} /></span></div></div></div></section>
-      <section className="mx-auto flex max-w-[1440px] flex-col gap-5 px-4 py-12 sm:flex-row sm:items-end sm:justify-between sm:px-8 sm:py-16"><div><p className="mb-2 text-[10px] font-semibold uppercase tracking-[.18em] text-pitch">Jangan sampai ketinggalan</p><h2 className="display text-5xl leading-none sm:text-6xl">Ada di bangku cadangan?</h2><p className="mt-2 text-sm text-ink/65">Tanya ukuran dan stok langsung lewat WhatsApp.</p></div><a href="https://wa.me/6281234567890" className="inline-flex min-h-12 items-center justify-center gap-3 bg-ink px-5 text-xs font-semibold uppercase tracking-[.14em] text-chalk hover:bg-pitch">Chat tim JPSCO <ArrowUpRight size={15} /></a></section>
-    </main><Footer /></div>
+
+        {/* 4. Scroll-Linked Word-Highlight Statement */}
+        <WordHighlightMoment />
+
+        {/* 5. Editorial Split + Scroll Parallax Campaign Image */}
+        <section className="td-section bg-chalk" id="spesifikasi" aria-labelledby="specs-h">
+          <div className="wrap td-split">
+            <EditorialReveal>
+              <h2 id="specs-h" className="text-ink">
+                Spesifikasi material dan konstruksi.{' '}
+                <span className="muted">Potongan boxy unisex S hingga XXL.</span>
+              </h2>
+              <ul className="rows">
+                <li>
+                  <span className="rows__name">
+                    Rentang ukuran
+                    <small className="block text-sm font-normal text-muted-foreground">
+                      Potongan boxy &amp; drop shoulder
+                    </small>
+                  </span>
+                  <span className="rows__value">S, M, L, XL, XXL</span>
+                </li>
+                <li>
+                  <span className="rows__name">
+                    Pilihan material
+                    <small className="block text-sm font-normal text-muted-foreground">
+                      Tebal, berstruktur, dan tahan cuci
+                    </small>
+                  </span>
+                  <span className="rows__value">Combed 240 gsm &amp; Fleece 360 gsm</span>
+                </li>
+                <li>
+                  <span className="rows__name">
+                    Berat per artikel
+                    <small className="block text-sm font-normal text-muted-foreground">
+                      Dihitung otomatis untuk ongkir
+                    </small>
+                  </span>
+                  <span className="rows__value">150–650 gram</span>
+                </li>
+                <li>
+                  <span className="rows__name">
+                    Pengiriman &amp; bayar
+                    <small className="block text-sm font-normal text-muted-foreground">
+                      Cek ongkir langsung di checkout
+                    </small>
+                  </span>
+                  <span className="rows__value">VA, QRIS · JNE, J&amp;T, SiCepat</span>
+                </li>
+              </ul>
+            </EditorialReveal>
+
+            <ParallaxFrame
+              src={`${SUPABASE_IMG_BASE}/coolwear-jaket-bomber-taktis-terracotta.jpg`}
+              alt="Jaket Bomber Taktis Terracotta dari Coolwear"
+              aspectClass="aspect-[4/3]"
+              intensity={28}
+            />
+          </div>
+        </section>
+
+        {/* 6. Contrasting Charcoal Editorial Band + Scroll Parallax Image */}
+        <section className="td-section ground-inverse" id="outerwear" aria-labelledby="outerwear-h">
+          <div className="wrap td-split">
+            <EditorialReveal>
+              <span className="mb-4 inline-flex items-center rounded-full bg-[#C6F24A] px-3 py-1 text-[11px] font-bold tracking-[0.14em] text-[#111318] uppercase">
+                Outerwear &amp; Utility
+              </span>
+              <h2 id="outerwear-h">
+                Lapisan luar untuk mobilitas kota.{' '}
+                <span className="muted">Dari kaus grafis hingga jaket lapangan.</span>
+              </h2>
+              <p className="mt-4 text-base leading-relaxed text-[#85878C]">
+                Tersedia jaket bomber taslan, parka tahan angin, hoodie fleece 360 gsm, serta
+                aksesori kanvas dengan stok per ukuran yang dapat dipantau langsung sebelum memesan.
+              </p>
+              <div className="mt-8">
+                <Link
+                  href="/produk?kategori=Jaket"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#C6F24A] px-6 py-3 text-sm font-bold text-[#111318] transition-transform hover:-translate-y-0.5"
+                >
+                  Lihat koleksi jaket
+                </Link>
+              </div>
+            </EditorialReveal>
+
+            <ParallaxFrame
+              src={`${SUPABASE_IMG_BASE}/coolwear-jaket-field-cargo-olive.jpg`}
+              alt="Jaket Field Cargo Olive dari Coolwear"
+              aspectClass="aspect-[4/3]"
+              intensity={28}
+            />
+          </div>
+        </section>
+      </main>
+
+      <Footer />
+    </>
   )
 }

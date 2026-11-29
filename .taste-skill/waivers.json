@@ -1,0 +1,7 @@
+[
+  {
+    "check": "photo-upscale",
+    "target": "div.wrap > div.hero-text.hero__in > div.hero__stage > img",
+    "reason": "Client real product photograph jersey-home-garuda-muda-kids.jpg is 1024x1024 and user explicitly forbade fake or unrelated stock product photographs."
+  }
+]

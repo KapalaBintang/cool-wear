@@ -1241,7 +1241,7 @@ export function AdminVouchers() {
             </div>
           </>
         ) : (
-          <Empty title="Belum ada voucher" detail="Buat kode promo pertama untuk toko JPSCO." />
+          <Empty title="Belum ada voucher" detail="Buat kode promo pertama untuk toko Coolwear." />
         )}
         <div className="border-t border-line px-4 py-3 text-[10px] text-ink/45">
           {vouchers.length} kode promosi · data terhubung ke sistem

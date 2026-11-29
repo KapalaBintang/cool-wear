@@ -12,6 +12,7 @@ export {
   formatIsoDateJakarta,
 } from './application/get-dashboard-stats'
 export { createListAdminOrders } from './application/list-admin-orders'
+export { createListCustomers } from './application/list-customers'
 export { createGetAdminOrderDetail } from './application/get-admin-order-detail'
 export {
   createTransitionOrderStatus,

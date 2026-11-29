@@ -6,6 +6,7 @@ import type {
   AdminVariantStockRow,
   AdminVoucherInput,
   AdminVoucherItem,
+  CustomerSummary,
   DashboardStats,
   ListOrdersQuery,
   ManualRefundItem,
@@ -18,6 +19,7 @@ export interface AdminRepository {
   verifyAdminRole(userId: string): Promise<boolean>
   getDashboardMetrics(): Promise<DashboardStats>
   listOrders(query: ListOrdersQuery): Promise<{ orders: AdminOrderSummary[]; total: number }>
+  listCustomers(query?: { search?: string }): Promise<CustomerSummary[]>
   getOrderDetail(id: string): Promise<AdminOrderDetail | null>
   transitionOrderStatus(input: TransitionOrderInput): Promise<AdminOrderDetail>
   listManualRefunds(): Promise<ManualRefundItem[]>

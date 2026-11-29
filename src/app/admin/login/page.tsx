@@ -49,15 +49,16 @@ export default function AdminLoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-chalk px-4 text-ink">
       <div className="w-full max-w-md border border-line bg-surface p-6 shadow-xl sm:p-8">
         <div className="mb-6 text-center">
-          <Link href="/" className="display text-3xl tracking-[-.055em]">
-            JPSCO<span className="text-flare">.</span>
+          <Link href="/" className="display inline-flex items-center gap-2.5 text-2xl">
+            <span className="mark mark--initial" aria-hidden="true">C</span>
+            <span>Coolwear</span>
           </Link>
           <div className="mt-2 inline-flex items-center gap-1.5 border border-line px-2 py-0.5 text-[9px] font-bold uppercase tracking-[.14em] text-ink/60">
             <Lock size={11} /> Admin Panel
           </div>
           <h1 className="display mt-4 text-2xl font-bold tracking-tight">Masuk Panel Toko</h1>
           <p className="mt-1 text-xs text-ink/55">
-            Gunakan akun administrator terdaftar untuk mengakses panel admin.
+            Gunakan akun administrator terdaftar untuk mengakses panel admin Coolwear.
           </p>
         </div>
 
@@ -82,7 +83,7 @@ export default function AdminLoginPage() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@jpsco.id"
+              placeholder="admin@coolwear.example"
               className="min-h-10 w-full border border-line bg-chalk px-3 text-sm outline-none transition focus:border-pitch focus:ring-2 focus:ring-pitch/10"
             />
           </div>

@@ -1,0 +1,303 @@
+{
+ "start": "2026-11-29T06:07:10.698Z",
+ "round": 3,
+ "idle": 0,
+ "errors": 0,
+ "status": "open",
+ "history": [
+  {
+   "at": "2026-11-29T06:32:35.610Z",
+   "mode": "manual",
+   "status": "fail",
+   "fails": 31,
+   "round": 1,
+   "reused": false,
+   "stopHookActive": false
+  },
+  {
+   "at": "2026-11-29T06:43:29.923Z",
+   "mode": "manual",
+   "status": "fail",
+   "fails": 9,
+   "round": 2,
+   "reused": false,
+   "stopHookActive": false
+  },
+  {
+   "at": "2026-11-29T06:49:44.122Z",
+   "mode": "manual",
+   "status": "open",
+   "fails": 2,
+   "round": 3,
+   "reused": false,
+   "stopHookActive": false
+  }
+ ],
+ "max": 3,
+ "marker": {
+  "page": null,
+  "dir": "F:\\jpsco",
+  "kind": "product",
+  "start": "2026-11-29T06:07:10.698Z",
+  "by": "start.mjs",
+  "url": "http://localhost:3001/",
+  "category": "jersey dan seragam bola anak",
+  "primary": "Belanja koleksi"
+ },
+ "manual": true,
+ "roundKey": "fad511905b048842:de8ceb1b",
+ "roundFree": false,
+ "idleFree": false,
+ "blockKey": null,
+ "fp": "fad511905b048842",
+ "page": "http://localhost:3001/",
+ "found": {
+  "fails": [
+   {
+    "check": "section-gaps",
+    "where": "main#top > section.hero.hero--product / section#koleksi",
+    "msg": "114px between these sections, -72% against the median 414px",
+    "fix": "use one gap between sections (all within 25% of each other)",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "section-gaps"
+    ],
+    "wheres": [
+     "main#top > section.hero.hero--product / section#koleksi"
+    ]
+   },
+   {
+    "check": "photo-upscale",
+    "where": "div.wrap > div.hero-text.hero__in > div.hero__stage > img \"img: Jersey Home Garuda Muda Kids warna \"",
+    "msg": "jersey-home-garuda-muda-kids.jpg: 1024x1024 shown at 1440x585, blown up 1.41x",
+    "fix": "use a source at least as wide as the picture is shown (twice that for sharp screens)",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "photo-upscale"
+    ],
+    "wheres": [
+     "div.wrap > div.hero-text.hero__in > div.hero__stage > img \"img: Jersey Home Garuda Muda Kids warna \""
+    ]
+   },
+   {
+    "check": "one-heading",
+    "where": "h2#specs-h \"Spesifikasi bahan dan ukuran. Potongan r\"",
+    "msg": "headings of two sections show whole on one screen at 5 of 91 scroll positions (5.5%; at scroll 2100, 2150, 2200, 2250px), here with \"jahitan\": at most 3% on a desktop (SR-5)",
+    "fix": "make the sections one screen tall so their headings sit a screen apart and two never share one",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "one-heading"
+    ],
+    "wheres": [
+     "h2#specs-h \"Spesifikasi bahan dan ukuran. Potongan r\""
+    ]
+   }
+  ],
+  "warns": [
+   {
+    "check": "scroll-reveal",
+    "where": "section#bahan > div.wrap.flex > p.td-statement \"Seragam anak tidak perlu rumit. Kain dry\"",
+    "msg": "starts \"color\" (0.2 s) the moment it is scrolled into view (an IntersectionObserver) on span.transition-colors.duration-200:nth-of-type(1) (inside a dealt moment's section, [data-moment]: an enter moment is expected on every kind; its still is judged under reduced motion)",
+    "fix": "show it at rest: no fade, rise or unmask when it is scrolled into view",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "copy-buttons",
+    "where": "header.nav > div.wrap.nav__bar > div.nav__actions > a.btn.btn--primary \"Belanja koleksi\"",
+    "msg": "\"Belanja koleksi\" does not start with a verb (book, buy, try, start, get, see...) (and 1 more like it: \"Lihat spesifikasi\")",
+    "fix": "label buttons with a verb and what the visitor gets (\"Book a room\", \"Start free trial\")",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "section-gaps",
+    "where": "section#spesifikasi / section#skuad",
+    "msg": "uneven space at the edge of a band: 300px outside its edge, 114px inside it (the space on either side of a change of ground reads as one gap only when the two match)",
+    "fix": "use one gap between sections (all within 25% of each other)",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "section-gaps",
+    "where": "section#skuad / footer.footer.closing",
+    "msg": "uneven space at the edge of a band: 114px outside its edge, 309px inside it (the space on either side of a change of ground reads as one gap only when the two match)",
+    "fix": "use one gap between sections (all within 25% of each other)",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "label-centre",
+    "where": "header.nav > div.wrap.nav__bar > div.nav__actions > a.btn.btn--primary \"Belanja koleksi\"",
+    "msg": "its label sits 18px off-centre (25px of room at the left, 43px at the right) (and 1 more like it: \"Belanja koleksi\")",
+    "fix": "centre the label in its button, or fill the empty side with an icon",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "copy-length",
+    "where": "h2#skuad-h \"Seragam latihan harian untuk skuad muda.\"",
+    "msg": "a section heading of 12 words on 4 lines at 48px: a paragraph set in display type",
+    "fix": "cut the heading to one short line (2 to 12 words) and move the rest into the text under it",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "button-contrast",
+    "where": "div.hero-text.hero__in > div.hero__head > div.btn-row > a.btn.btn--secondary \"Lihat spesifikasi\"",
+    "msg": "the button \"Lihat spesifikasi\" (#e8e8e8) stands only 1.22:1 off the ground around it: it reads as part of the ground, or as switched off",
+    "fix": "give the button a fill that stands at least 1.5:1 off what is around it, or an outline in the ink",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "skip-link",
+    "where": "header.nav > div.wrap.nav__bar > a.skip-link:nth-of-type(1) \"Lewati ke konten\"",
+    "msg": "the first Tab stop is \"Lewati ke konten\", not a skip link: a keyboard user tabs through the whole nav on every visit",
+    "fix": "add the starter's skip link as the header's first child: <a class=\"skip-link\" href=\"#top\">Skip to content</a>",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "share-meta",
+    "where": "head",
+    "msg": "the head lacks an icon: a shared link shows no picture or title of its own",
+    "fix": "copy the head block of starter.html: og tags, twitter:card, the icon and theme-color (references/system.md, Head)",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "action-repeat",
+    "where": "header.nav > div.wrap.nav__bar > div.nav__actions > a.btn.btn--primary \"belanja koleksi\"",
+    "msg": "\"belanja koleksi\" shows 2 times on the first screen at 1440px (nav, hero): the nav's button and the hero's; nothing else on the screen may repeat it",
+    "fix": "show the action once a screen besides the nav's button: the hero's, the close's or the phone bar's, never all at once",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "section-air",
+    "where": "section#skuad \"Seragam latihan harian untuk skuad muda.\"",
+    "msg": "the content fills 53% of the section's height (477 of 900px): 55% or more (40% WARN) (SR-3)",
+    "fix": "fill the section to 55%: more content, a picture or a background layer, or merge it into the section above as its last block",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "section-air",
+    "where": "section#spesifikasi \"Spesifikasi bahan dan ukuran. Potongan r\"",
+    "msg": "the content fills 54% of the section's height (486 of 900px): 55% or more (40% WARN) (SR-3)",
+    "fix": "fill the section to 55%: more content, a picture or a background layer, or merge it into the section above as its last block",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "photo-set",
+    "where": "div.wrap > div.hero-text.hero__in > div.hero__stage > img \"jersey-home-garuda-muda-kids.jpg\"",
+    "msg": "3 photographs in more than one look: saturation from 0.01 to 0.51; the odd one out is jersey-home-garuda-muda-kids.jpg",
+    "fix": "grade the photographs to one look (light, colour, warmth), or replace the odd one out",
+    "widths": [
+     390
+    ],
+    "from": "consistency"
+   }
+  ],
+  "crashed": [],
+  "seconds": {
+   "consistency": 123,
+   "layout": 12
+  }
+ },
+ "open": [
+  {
+   "check": "section-gaps",
+   "where": "main#top > section.hero.hero--product / section#koleksi",
+   "msg": "114px between these sections, -72% against the median 414px",
+   "fix": "use one gap between sections (all within 25% of each other)",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "section-gaps"
+   ],
+   "wheres": [
+    "main#top > section.hero.hero--product / section#koleksi"
+   ]
+  },
+  {
+   "check": "one-heading",
+   "where": "h2#specs-h \"Spesifikasi bahan dan ukuran. Potongan r\"",
+   "msg": "headings of two sections show whole on one screen at 5 of 91 scroll positions (5.5%; at scroll 2100, 2150, 2200, 2250px), here with \"jahitan\": at most 3% on a desktop (SR-5)",
+   "fix": "make the sections one screen tall so their headings sit a screen apart and two never share one",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "one-heading"
+   ],
+   "wheres": [
+    "h2#specs-h \"Spesifikasi bahan dan ukuran. Potongan r\""
+   ]
+  }
+ ],
+ "waived": [
+  {
+   "check": "photo-upscale",
+   "where": "div.wrap > div.hero-text.hero__in > div.hero__stage > img \"img: Jersey Home Garuda Muda Kids warna \"",
+   "msg": "jersey-home-garuda-muda-kids.jpg: 1024x1024 shown at 1440x585, blown up 1.41x",
+   "fix": "use a source at least as wide as the picture is shown (twice that for sharp screens)",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "photo-upscale"
+   ],
+   "wheres": [
+    "div.wrap > div.hero-text.hero__in > div.hero__stage > img \"img: Jersey Home Garuda Muda Kids warna \""
+   ],
+   "reason": "Client real product photograph jersey-home-garuda-muda-kids.jpg is 1024x1024 and user explicitly forbade fake or unrelated stock product photographs."
+  }
+ ],
+ "warnCount": 13,
+ "at": "2026-11-29T06:49:44.124Z",
+ "openTold": true
+}
